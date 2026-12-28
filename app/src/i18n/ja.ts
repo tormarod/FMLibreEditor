@@ -1508,6 +1508,8 @@ export const ja: Strings = {
       reputationTitle: "ゲーム内の値で 0～10,000",
       minReputation: "評価の下限",
       maxReputation: "評価の上限",
+      noManager: "監督が不在",
+      noManagerTitle: "このセーブでスタッフはいるが、トップチームの監督がいないクラブ",
     },
   },
   /** The Clubs tab's national teams: each nation's men's and women's team, its senior team's squad and reputation. */

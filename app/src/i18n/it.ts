@@ -1587,6 +1587,8 @@ export const it: Strings = {
       reputationTitle: "Da 0 a 10.000, come la conserva il gioco",
       minReputation: "Reputazione minima",
       maxReputation: "Reputazione massima",
+      noManager: "Senza allenatore",
+      noManagerTitle: "Le società che in questo salvataggio hanno uno staff, ma nessun allenatore in prima squadra",
     },
   },
   /** The Clubs tab's national teams: each nation's men's and women's team, its senior team's squad and reputation. */

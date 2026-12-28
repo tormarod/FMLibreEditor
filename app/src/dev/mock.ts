@@ -5663,8 +5663,15 @@ function clubMatches(club: ClubSummary, filter: ClubFilter, leagues = false): bo
     (!nation || (club.nation !== null && fold(club.nation).includes(fold(nation)))) &&
     (leagues || filter.leagueUid === undefined || club.leagueUid === filter.leagueUid) &&
     (filter.minReputation === undefined || (club.reputation !== null && club.reputation >= filter.minReputation)) &&
-    (filter.maxReputation === undefined || (club.reputation !== null && club.reputation <= filter.maxReputation))
+    (filter.maxReputation === undefined || (club.reputation !== null && club.reputation <= filter.maxReputation)) &&
+    (!filter.noManager || lacksManager(club.uid))
   );
+}
+
+/** Whether a fixture club has staff but no first-team manager, as the real `clubs_without_manager` finds them. */
+function lacksManager(uid: number): boolean {
+  const own = staff.filter((s) => s.clubUid === uid && (staffTeamIndex.get(s.uid) ?? 0) === 0);
+  return own.some((s) => STAFF_JOBS.includes(s.job ?? 0)) && !own.some((s) => s.job === MANAGER);
 }
 
 /**

@@ -1582,6 +1582,8 @@ export const ptPT: Strings = {
       /** The names of the two ends of the range, which have no labels of their own. */
       minReputation: "Reputação mínima",
       maxReputation: "Reputação máxima",
+      noManager: "Sem treinador",
+      noManagerTitle: "Clubes que têm equipa técnica neste jogo gravado, mas não têm treinador na equipa principal",
     },
   },
   /** The Clubs tab's national teams: each nation's men's and women's team, its senior team's squad and reputation. */

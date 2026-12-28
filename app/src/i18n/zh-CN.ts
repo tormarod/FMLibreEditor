@@ -1630,6 +1630,8 @@ export const zhCN: Strings = {
       reputationTitle: "游戏中保存的数值，0 到 10,000",
       minReputation: "最低声望",
       maxReputation: "最高声望",
+      noManager: "没有主教练",
+      noManagerTitle: "在此存档中有职员但一线队没有主教练的俱乐部",
     },
   },
   /** The Clubs tab's national teams: each nation's men's and women's team, its senior team's squad and reputation. */

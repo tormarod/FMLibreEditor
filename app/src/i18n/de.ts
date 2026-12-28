@@ -1618,6 +1618,8 @@ export const de: Strings = {
       reputationTitle: "Von 0 bis 10.000, wie das Spiel es speichert",
       minReputation: "Niedrigstes Ansehen",
       maxReputation: "Höchstes Ansehen",
+      noManager: "Ohne Trainer",
+      noManagerTitle: "Vereine, die in diesem Spielstand Mitarbeiter haben, aber keinen Trainer der ersten Mannschaft",
     },
   },
   /** The Clubs tab's national teams: each nation's men's and women's team, its senior team's squad and reputation. */

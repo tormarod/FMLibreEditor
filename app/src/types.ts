@@ -1508,6 +1508,8 @@ export interface ClubFilter {
   /** Bounds on the reputation, 0–10000. */
   minReputation?: number;
   maxReputation?: number;
+  /** Only the clubs the game keeps staff for whose first team has no manager. */
+  noManager?: boolean;
 }
 
 /** An attribute as stored (`raw`, 0–100) and as FM shows it (`value`, 1–20). */

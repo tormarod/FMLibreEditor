@@ -1553,6 +1553,8 @@ export const ru: Strings = {
       reputationTitle: "От 0 до 10 000, как её хранит игра",
       minReputation: "Минимальная репутация",
       maxReputation: "Максимальная репутация",
+      noManager: "Без менеджера",
+      noManagerTitle: "Клубы, у которых в этом сохранении есть персонал, но нет менеджера первой команды",
     },
   },
   /** The Clubs tab's national teams: each nation's men's and women's team, its senior team's squad and reputation. */

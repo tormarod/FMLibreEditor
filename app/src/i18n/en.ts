@@ -1634,6 +1634,9 @@ export const en = {
       /** The names of the two ends of the range, which have no labels of their own. */
       minReputation: "Lowest reputation",
       maxReputation: "Highest reputation",
+      /** The check box that keeps to the clubs whose first team has no manager, and its hover text. */
+      noManager: "Without a manager",
+      noManagerTitle: "Clubs with staff in this save but no first-team manager",
     },
   },
   /** The Clubs tab's national teams: each nation's men's and women's team, its senior team's squad and reputation. */

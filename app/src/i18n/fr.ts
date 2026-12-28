@@ -1632,6 +1632,8 @@ export const fr: Strings = {
       reputationTitle: "De 0 à 10 000, comme le jeu la conserve",
       minReputation: "Réputation minimale",
       maxReputation: "Réputation maximale",
+      noManager: "Sans entraîneur",
+      noManagerTitle: "Les clubs qui ont un staff dans cette partie, mais pas d'entraîneur pour l'équipe première",
     },
   },
   /** The Clubs tab's national teams: each nation's men's and women's team, its senior team's squad and reputation. */

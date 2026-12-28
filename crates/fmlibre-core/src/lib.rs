@@ -92,6 +92,7 @@ mod transfer_plan;
 mod tree;
 mod typical;
 mod unity;
+mod vacancies;
 mod vision;
 mod watch;
 mod windows;

@@ -1489,6 +1489,8 @@ export const id: Strings = {
       reputationTitle: "Dari 0 sampai 10.000, seperti yang disimpan game",
       minReputation: "Reputasi terendah",
       maxReputation: "Reputasi tertinggi",
+      noManager: "Tanpa manajer",
+      noManagerTitle: "Klub yang punya staf di save ini, tetapi tim utamanya tanpa manajer",
     },
   },
   /** The Clubs tab's national teams: each nation's men's and women's team, its senior team's squad and reputation. */

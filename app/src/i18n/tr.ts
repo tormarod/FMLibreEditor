@@ -1520,6 +1520,8 @@ export const tr: Strings = {
       reputationTitle: "Oyunun tuttuğu gibi 0 ile 10.000 arası",
       minReputation: "En düşük itibar",
       maxReputation: "En yüksek itibar",
+      noManager: "Teknik direktörü olmayan",
+      noManagerTitle: "Bu kayıtta personeli olan ama A takımının teknik direktörü olmayan kulüpler",
     },
   },
   /** The Clubs tab's national teams: each nation's men's and women's team, its senior team's squad and reputation. */

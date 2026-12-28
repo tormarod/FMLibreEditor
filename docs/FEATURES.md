@@ -12,9 +12,14 @@ The game shows a change once you press **Continue** in FM.
   position, age, current and potential ability ranges, value, wage, height, nationality (and
   secondary), homegrown nation and club, club (**Hide my club** leaves your own
   players out), strong foot, injuries, bans, traits (preferred moves), contract, transfer and loan
-  listing and attributes; clubs by nation, league and reputation. The player list's **Newgens**
+  listing and attributes; clubs by nation, league and reputation, and those **without a manager**
+  (below). The player list's **Newgens**
   filter keeps to the players the game made itself, e.g. to mass edit their potential, or leaves
   them out.
+- The clubs **Without a manager** are those the save keeps staff for whose first team has none.
+  Clubs of leagues the save does not play have no staff in the game at all, so they are left out;
+  so is a club whose manager the app cannot read, and yours. A B team the game keeps as a club of
+  its own counts when it has staff of its own. Mass edit and export follow the filter.
 - Save the filters and the sort under a name of your own. The player list also has a ready-made
   **Wonderkids** filter: 21 or younger with a potential ability of 150 or more, the highest
   potential first. Change its age or potential in the filters, and save that as your own.

@@ -1529,6 +1529,8 @@ export const ko: Strings = {
       reputationTitle: "게임에 저장된 값으로 0~10,000",
       minReputation: "최저 명성",
       maxReputation: "최고 명성",
+      noManager: "감독 없음",
+      noManagerTitle: "이 세이브에서 스태프는 있지만 1군 감독이 없는 구단",
     },
   },
   /** The Clubs tab's national teams: each nation's men's and women's team, its senior team's squad and reputation. */
