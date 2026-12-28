@@ -4,6 +4,7 @@
 // and StaffFilters.tsx).
 
 import { useId, useRef, useState, type ReactNode } from "react";
+import { hiddenNow } from "./appearance";
 import { readAttributeRows, toAttributeBounds, type AttributeChoices, type AttributeRow } from "./AttributeFilters";
 import { formatDate } from "./format";
 import { keptOf } from "./kept";
@@ -82,8 +83,22 @@ export function onlyList(only: Only, kept: KeptLists, kind: Entity): number[] | 
   return [...keptOf(only === "favourites" ? kept.favourites : kept.recent, kind)].sort((a, b) => a - b);
 }
 
+/**
+ * `fields` without the bounds on a hidden ability, which would give it away: the bar neither asks for them nor shows
+ * them, though they stay as they were.
+ */
+function withoutHidden(fields: PersonFilterFields): PersonFilterFields {
+  const hidden = hiddenNow();
+  return {
+    ...fields,
+    ...(hidden.current && { minCurrentAbility: "", maxCurrentAbility: "" }),
+    ...(hidden.potential && { minPotentialAbility: "", maxPotentialAbility: "" }),
+  };
+}
+
 /** What the shared inputs ask for; a field with nothing in it is left out. `kept` holds the lists `only` picks from. */
-export function toPersonFilter(fields: PersonFilterFields, kept: KeptLists, kind: Entity): PersonFilter {
+export function toPersonFilter(given: PersonFilterFields, kept: KeptLists, kind: Entity): PersonFilter {
+  const fields = withoutHidden(given);
   return {
     uids: onlyList(fields.only, kept, kind),
     women: fields.gender === "" ? undefined : fields.gender === "women",
@@ -198,7 +213,8 @@ export function personChips(fields: PersonFilterFields, onChange: (fields: Perso
   if (ages !== "") {
     chips.push({ key: "age", label: `${text.age} ${ages}`, remove: () => onChange({ ...fields, minAge: "", maxAge: "" }) });
   }
-  const current = rangeLabel(fields.minCurrentAbility, fields.maxCurrentAbility);
+  const shown = withoutHidden(fields);
+  const current = rangeLabel(shown.minCurrentAbility, shown.maxCurrentAbility);
   if (current !== "") {
     chips.push({
       key: "currentAbility",
@@ -206,7 +222,7 @@ export function personChips(fields: PersonFilterFields, onChange: (fields: Perso
       remove: () => onChange({ ...fields, minCurrentAbility: "", maxCurrentAbility: "" }),
     });
   }
-  const potential = rangeLabel(fields.minPotentialAbility, fields.maxPotentialAbility);
+  const potential = rangeLabel(shown.minPotentialAbility, shown.maxPotentialAbility);
   if (potential !== "") {
     chips.push({
       key: "potentialAbility",

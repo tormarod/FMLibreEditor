@@ -9,6 +9,7 @@
 // Undo of what was written since.
 
 import { Fragment, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ConcealedField } from "./Ability";
 import { call } from "./api";
 import { changeWords, exportRow, lasting } from "./changeText";
 import {
@@ -1289,10 +1290,18 @@ export function ChangeRow(props: ChangeRowProps) {
         {inProfile && change.note && <div className="sub change-note">{change.note}</div>}
       </td>
       <td className="change-value" title={storedNote}>
-        {change.record?.list === "kits" ? <Colours list={words.from} /> : words.from}
+        {change.record?.list === "kits" ? (
+          <Colours list={words.from} />
+        ) : (
+          <ConcealedField field={change.field}>{words.from}</ConcealedField>
+        )}
       </td>
       <td className="change-value" title={storedNote}>
-        {change.record?.list === "kits" ? <Colours list={words.to} /> : words.to}
+        {change.record?.list === "kits" ? (
+          <Colours list={words.to} />
+        ) : (
+          <ConcealedField field={change.field}>{words.to}</ConcealedField>
+        )}
         {[...(words.summary === null ? [] : [words.summary]), ...words.notes].map((note) => (
           <div key={note} className="sub">
             {note}

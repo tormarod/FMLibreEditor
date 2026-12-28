@@ -2,6 +2,7 @@
 // staff, you among them, then the best matches (see `RowSearch`).
 
 import { call } from "./api";
+import { searchOrder } from "./appearance";
 import { jobLabel, paletteText, positionLabel, profileText, staffListText } from "./labels";
 import { PersonFace, PICTURE_SIZE, WithPicture } from "./Picture";
 import { type Matches, RESULT_LIMIT, RowSearch } from "./RowSearch";
@@ -23,8 +24,8 @@ export interface FoundPerson {
 /** The people that match `query`: players first, then staff; one who plays and works is a player. */
 async function ask(query: string): Promise<Matches<FoundPerson>> {
   const [players, staff] = await Promise.all([
-    call<PlayerPage>("search_players", { query, limit: RESULT_LIMIT }),
-    call<StaffPage>("search_staff", { query, limit: RESULT_LIMIT }),
+    call<PlayerPage>("search_players", { query, limit: RESULT_LIMIT, ...searchOrder() }),
+    call<StaffPage>("search_staff", { query, limit: RESULT_LIMIT, ...searchOrder() }),
   ]);
   const playing = new Set(players.rows.map((player) => player.uid));
   const others = staff.rows.filter((member) => !playing.has(member.uid));

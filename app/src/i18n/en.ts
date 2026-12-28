@@ -6221,6 +6221,18 @@ export const en = {
     clubAccentNote: "Takes its colour from your club's logo.",
     clubTheme: "Dynamic club theme",
     clubThemeNote: "Shows a club's own colours in its profile and its players'.",
+    /** The select that keeps current and potential ability out of sight (see `Ability.tsx`), and its choices. */
+    hideAbility: "Hide abilities",
+    hideNone: "Show both",
+    hidePotential: "Hide potential",
+    hideBoth: "Hide both",
+    hideAbilityNote: "Of players and staff. Point at a hidden value, or tab to it, to see it; editing shows it too. Exports keep both.",
+    /** What assistive technology calls the mark in place of a hidden value. */
+    hiddenCurrent: "Current ability, hidden",
+    hiddenPotential: "Potential ability, hidden",
+    /** On a page about nothing but what is hidden, over the button that opens the Appearance dialog. */
+    hiddenPage: "This page is about abilities, which your settings hide.",
+    hiddenOpen: "Open the setting",
     close: "Close",
   },
 

@@ -4,6 +4,9 @@
 // looked at too, and edited alike.
 
 import { Fragment, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { intlLocale } from "./i18n";
+import { Concealed } from "./Ability";
+import { HIDDEN_MARK, useHidden } from "./appearance";
 import { ClubSearch } from "./ClubSearch";
 import { applyEdits, isoFromNumber, numberFromIso, readValues } from "./editing";
 import { birthCityList, fieldTable, nationList } from "./fieldTables";
@@ -199,6 +202,7 @@ export function ScoutYouth({ version, hidden, onOpen }: ScoutYouthProps) {
 /** How many players the intake holds, their average potential and the best of them. */
 function IntakeSummary({ intake }: { intake: Intake }) {
   const players = intake.players;
+  const hidden = useHidden();
   const average = players.reduce((sum, p) => sum + Math.max(0, p.player.potentialAbility), 0) / players.length;
   const best = players[0];
   const lent = players.filter((p) => p.onLoanAt !== null).length;
@@ -206,8 +210,9 @@ function IntakeSummary({ intake }: { intake: Intake }) {
     <p className="scout-youth-summary">
       {text.summary(
         players.length,
-        formatNumber(average, { maximumFractionDigits: 0 }),
-        `${best.player.name} (${best.player.potentialAbility})`,
+        // Where potential is hidden, so is who has the most of it.
+        hidden.potential ? HIDDEN_MARK : formatNumber(average, { maximumFractionDigits: 0 }),
+        hidden.potential ? HIDDEN_MARK : `${best.player.name} (${best.player.potentialAbility})`,
       )}
       {lent > 0 && ` · ${text.lent(lent)}`}
     </p>
@@ -226,6 +231,7 @@ interface IntakeTableProps {
 function IntakeTable({ intake, editing, onEdit, onSaved, onClose, onOpen }: IntakeTableProps) {
   const { editable, readOnlyNote } = useContext(EditorContext);
   const columns = 8;
+  const hidden = useHidden();
   return (
     <table className="grid scout-grid scout-youth-grid">
       <thead>
@@ -243,7 +249,11 @@ function IntakeTable({ intake, editing, onEdit, onSaved, onClose, onOpen }: Inta
         </tr>
       </thead>
       <tbody>
-        {intake.players.map((item) => {
+        {/* The intake comes best potential first: where that is hidden, it goes by name. */}
+        {(hidden.potential
+          ? [...intake.players].sort((a, b) => a.player.name.localeCompare(b.player.name, intlLocale))
+          : intake.players
+        ).map((item) => {
           const p = item.player;
           const open = editing === p.uid;
           return (
@@ -276,8 +286,12 @@ function IntakeTable({ intake, editing, onEdit, onSaved, onClose, onOpen }: Inta
                   )}
                 </td>
                 <td>{item.city?.name ?? <span className="muted">{scoutingText.none}</span>}</td>
-                <td className="num scout-ca">{p.currentAbility}</td>
-                <td className="num scout-youth-pa">{p.potentialAbility}</td>
+                <td className="num scout-ca">
+                  <Concealed kind="current">{p.currentAbility}</Concealed>
+                </td>
+                <td className="num scout-youth-pa">
+                  <Concealed kind="potential">{p.potentialAbility}</Concealed>
+                </td>
                 <td className="scout-col-actions">
                   <button
                     type="button"

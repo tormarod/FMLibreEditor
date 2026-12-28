@@ -2769,6 +2769,29 @@ input::placeholder {
   text-align: right;
 }
 
+/* An input of a hidden ability: dots until it has the focus. */
+input.concealed-input:not(:focus) {
+  -webkit-text-security: disc;
+}
+
+/* In place of a page about hidden abilities (see `HiddenNote.tsx`). */
+.hidden-note {
+  text-align: center;
+}
+
+.hidden-note .empty {
+  padding-bottom: 12px;
+}
+
+/* A hidden ability (see `Ability.tsx`): the mark and the value it shows while pointed at take the same room. */
+.concealed {
+  display: inline-block;
+  min-width: 4ch;
+  cursor: help;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
 .ability.range {
   color: var(--muted);
   font-weight: 600;

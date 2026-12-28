@@ -6,6 +6,7 @@
 // target sets the pace that takes him to a current ability by a date (see `set_development_target`).
 
 import { useContext, useEffect, useState } from "react";
+import { useHidden } from "./appearance";
 import {
   dateFromNumber,
   developmentSpeeds,
@@ -150,7 +151,9 @@ export function PlayerDevelopmentSpeed({ uid, reread, today, potential }: Player
   const date = numberFromIso(by);
   const day = date === null ? null : dateFromNumber(date);
   const ready = ability !== "" && Number.isInteger(target) && target > 0 && day !== null;
-  const most = potential !== null && potential > 0 ? Math.min(potential, 200) : 200;
+  // The input's limit would give a hidden potential away.
+  const hidden = useHidden();
+  const most = !hidden.potential && potential !== null && potential > 0 ? Math.min(potential, 200) : 200;
   // The day after the game's: the first a target can be set for.
   const earliest = today === null ? undefined : nextDay(today);
 

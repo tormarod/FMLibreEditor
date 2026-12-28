@@ -3,6 +3,7 @@
 // app's typeface. The card is made to be shared, so it says nothing about the user's own squad or money: no verdict
 // against the club's player at the position, no ticks of his on the bars, no notes about the budget.
 
+import { HIDDEN_MARK, NOTHING_HIDDEN, type Hidden } from "./appearance";
 import { formatDate, formatMoney, formatPercent, formatWage } from "./format";
 import { intlLocale } from "./i18n";
 import { ATTRIBUTE_LABELS, type AttributeKey, positionLabel, scoutingText, wagePerPeriodShort } from "./labels";
@@ -24,6 +25,8 @@ export interface ReportData {
   inPossession: Role | undefined;
   outOfPossession: Role | undefined;
   gameDate: FmDate | null;
+  /** The abilities the picture leaves out, for the preview; what is saved or copied has them all. */
+  hidden?: Hidden;
 }
 
 /** The card's width in CSS pixels, and how many device pixels each one gets: sharp on any screen and in a post. */
@@ -128,7 +131,7 @@ function traits(details: PlayerDetails): string[] {
 
 /** Draws the report on a new canvas and gives it back cut to its height. */
 export async function drawReport(data: ReportData): Promise<HTMLCanvasElement> {
-  const { pick, details } = data;
+  const { pick, details, hidden = NOTHING_HIDDEN } = data;
   const s = pick.suggestion;
   const colours = palette();
   await Promise.all([
@@ -271,7 +274,7 @@ export async function drawReport(data: ReportData): Promise<HTMLCanvasElement> {
     },
     {
       title: text.abilities,
-      value: `${details.currentAbility} / ${details.potentialAbility}`,
+      value: `${hidden.current ? HIDDEN_MARK : details.currentAbility} / ${hidden.potential ? HIDDEN_MARK : details.potentialAbility}`,
       sub:
         s.value === null
           ? undefined
@@ -390,7 +393,7 @@ export async function drawReport(data: ReportData): Promise<HTMLCanvasElement> {
   // The scout's note: what makes him an opportunity, how alike he is, and why a move looks likely or not.
   const notes: { value: string; colour: string }[] = [];
   if (pick.why) {
-    notes.push({ value: whyText(pick.why), colour: colours.link });
+    notes.push({ value: whyText(pick.why, hidden), colour: colours.link });
   }
   if (pick.similarity !== undefined && pick.similarity !== null) {
     notes.push({ value: text.similarity(pick.similarity), colour: colours.link });

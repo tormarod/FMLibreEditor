@@ -3,6 +3,7 @@
 
 import { useContext, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
+import { ConcealedField } from "./Ability";
 import { valueText } from "./editDraft";
 import { applyValues, changeLog, isStoredFiner, shownValue, undoBatch } from "./editing";
 import { describeError } from "./format";
@@ -49,10 +50,10 @@ export function ValueTable({
               <tr key={row.field} data-field={row.field}>
                 <td>{fieldLabel("player", row.field)}</td>
                 <td className="change-value" title={stored}>
-                  {shown(field, row.old)}
+                  <ConcealedField field={row.field}>{shown(field, row.old)}</ConcealedField>
                 </td>
                 <td className="change-value" title={stored}>
-                  {shown(field, row.new)}
+                  <ConcealedField field={row.field}>{shown(field, row.new)}</ConcealedField>
                 </td>
               </tr>
             );

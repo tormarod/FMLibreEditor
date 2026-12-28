@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useHidden } from "./appearance";
 import { AttributeFilters, STAFF_ATTRIBUTES } from "./AttributeFilters";
 import {
   AbilityRangeInputs,
@@ -81,6 +82,7 @@ interface StaffFilterBarProps {
 
 /** The filter bar of the staff list: the player list's, with the job instead of the position. */
 export function StaffFilterBar({ fields, onChange, active, genderKnown, actions }: StaffFilterBarProps) {
+  const hidden = useHidden();
   const set = <K extends keyof StaffFilterFields>(key: K, value: StaffFilterFields[K]) =>
     onChange({ ...fields, [key]: value });
   const input = <K extends keyof StaffFilterFields>(key: K) => ({
@@ -132,18 +134,22 @@ export function StaffFilterBar({ fields, onChange, active, genderKnown, actions 
           </select>
         </label>
         <AgeInputs min={input("minAge")} max={input("maxAge")} />
-        <AbilityRangeInputs
-          label={text.currentAbility}
-          title={text.currentAbilityTitle}
-          min={input("minCurrentAbility")}
-          max={input("maxCurrentAbility")}
-        />
-        <AbilityRangeInputs
-          label={text.potentialAbility}
-          title={text.potentialAbilityTitle}
-          min={input("minPotentialAbility")}
-          max={input("maxPotentialAbility")}
-        />
+        {!hidden.current && (
+          <AbilityRangeInputs
+            label={text.currentAbility}
+            title={text.currentAbilityTitle}
+            min={input("minCurrentAbility")}
+            max={input("maxCurrentAbility")}
+          />
+        )}
+        {!hidden.potential && (
+          <AbilityRangeInputs
+            label={text.potentialAbility}
+            title={text.potentialAbilityTitle}
+            min={input("minPotentialAbility")}
+            max={input("maxPotentialAbility")}
+          />
+        )}
         <TextInput label={text.nation} suggest="nations" {...input("nation")} />
         <TextInput label={text.club} suggest="clubs" {...input("club")} />
         <ContractEndInput {...input("contractExpiresBy")} />

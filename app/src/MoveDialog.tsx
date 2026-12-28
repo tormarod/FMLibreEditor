@@ -25,6 +25,7 @@ import { useContext, useEffect, useId, useRef, useState, type KeyboardEvent, typ
 import { createPortal } from "react-dom";
 import { Ability } from "./Ability";
 import { call } from "./api";
+import { hiddenNow, searchOrder } from "./appearance";
 import {
   arrangeLoan,
   arrangeTransfer,
@@ -225,7 +226,7 @@ const planKey = (
 const makerLabel = (row: RoomMaker) =>
   [
     row.name,
-    `${profileText.currentAbilityShort} ${row.currentAbility}`,
+    !hiddenNow().current && `${profileText.currentAbilityShort} ${row.currentAbility}`,
     row.injured && text.injuredTag,
     row.captain && text.captainTag,
   ]
@@ -342,7 +343,12 @@ function PartnerPicker({ club, partner, busy, inputRef, onPick, onChange }: Part
     };
     const timer = setTimeout(
       () => {
-        call<PlayerPage>("search_players", { query, limit: PARTNER_LIMIT, filter: { clubUid: club.uid } }).then(
+        call<PlayerPage>("search_players", {
+          query,
+          limit: PARTNER_LIMIT,
+          filter: { clubUid: club.uid },
+          ...searchOrder(),
+        }).then(
           (page) => answer({ query, page }),
           (e) => answer({ query, error: describeError(e) }),
         );
@@ -473,9 +479,9 @@ function PartnerPicker({ club, partner, busy, inputRef, onPick, onChange }: Part
               <PlayerLine player={row} />
               <span className="move-abilities">
                 <abbr title={profileText.currentAbility}>{profileText.currentAbilityShort}</abbr>
-                <Ability value={row.currentAbility} />
+                <Ability kind="current" value={row.currentAbility} />
                 <abbr title={profileText.potentialAbility}>{profileText.potentialAbilityShort}</abbr>
-                <Ability value={row.potentialAbility} />
+                <Ability kind="potential" value={row.potentialAbility} />
               </span>
             </li>
           ))}
@@ -1681,7 +1687,11 @@ function MoveDialog({ player, kind, contract, onMoved, onClose }: MoveDialogProp
                       {makerRows === null ? (
                         <option value="">{text.playersSearching}</option>
                       ) : (
-                        makerRows.map((row) => (
+                        // Their order says who is the better one: where that is hidden, they go by name.
+                        (hiddenNow().current
+                          ? [...makerRows].sort((a, b) => a.name.localeCompare(b.name))
+                          : makerRows
+                        ).map((row) => (
                           <option key={row.uid} value={row.uid}>
                             {makerLabel(row)}
                           </option>

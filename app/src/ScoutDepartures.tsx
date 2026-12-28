@@ -2,6 +2,8 @@
 // any column can sort it.
 
 import { useState } from "react";
+import { Concealed } from "./Ability";
+import { hiddenSort, useHidden } from "./appearance";
 import { fold, formatDate, formatMoney, formatWage } from "./format";
 import { intlLocale } from "./i18n";
 import { scoutingText as text, wagePerPeriodShort } from "./labels";
@@ -58,7 +60,10 @@ export function ScoutDepartures({
   /** Looks for players like him, who could take his place. */
   onReplace: (player: PlayerSummary) => void;
 }) {
-  const [order, setOrder] = useState<ColumnOrder<DepartureSort>>(SCOUT_ORDER);
+  const [picked, setOrder] = useState<ColumnOrder<DepartureSort>>(SCOUT_ORDER);
+  // A sort by a hidden ability is left aside for the scout's own order.
+  const hidden = useHidden();
+  const order: ColumnOrder<DepartureSort> = hiddenSort(picked.by, hidden) ? SCOUT_ORDER : picked;
   const count = (which: DepartureFilter) =>
     which === "all" ? departures.length : departures.filter((d) => d.action === which).length;
   const ranked = departures.map((departure, i) => ({ departure, rank: i + 1 }));
@@ -74,16 +79,19 @@ export function ScoutDepartures({
   });
   const sortBy = (by: DepartureSort) =>
     setOrder({ by, ascending: order.by === by ? !order.ascending : ASCENDING_FIRST.has(by) });
-  const header = (by: DepartureSort, label: string, className?: string) => (
-    <SortHeader
-      by={by}
-      order={order}
-      onSort={sortBy}
-      label={label}
-      title={text.sortBy(text.departures.sortNames[by])}
-      className={className}
-    />
-  );
+  const header = (by: DepartureSort, label: string, className?: string) =>
+    hiddenSort(by, hidden) ? (
+      <th className={className}>{label}</th>
+    ) : (
+      <SortHeader
+        by={by}
+        order={order}
+        onSort={sortBy}
+        label={label}
+        title={text.sortBy(text.departures.sortNames[by])}
+        className={className}
+      />
+    );
 
   return (
     <div className="scout-departures">
@@ -135,8 +143,12 @@ export function ScoutDepartures({
                   <PlayerName player={d.player} onOpen={onOpen} sub={text.departures.rank(depthLineName(d.line), d.rank)} />
                 </td>
                 <td className="num">{d.player.age ?? text.none}</td>
-                <td className="num scout-ca">{d.player.currentAbility}</td>
-                <td className="num muted">{d.player.potentialAbility}</td>
+                <td className="num scout-ca">
+                  <Concealed kind="current">{d.player.currentAbility}</Concealed>
+                </td>
+                <td className="num muted">
+                  <Concealed kind="potential">{d.player.potentialAbility}</Concealed>
+                </td>
                 <td className="num">
                   {d.notForSale ? text.reasons.notForSale("") : d.value === null ? text.none : formatMoney(d.value)}
                 </td>

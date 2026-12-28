@@ -1,4 +1,5 @@
 import { memo, useState } from "react";
+import { hiddenSort, useHidden } from "./appearance";
 import {
   nextSortKeys,
   readSortKeys,
@@ -27,6 +28,9 @@ const ROW_MENU = { entity: "staff" as const, name: (s: StaffSummary) => s.name }
 
 /** The order the headers show until one is clicked: the best first, as the search has them (the manager first). */
 const DEFAULT_ORDER: StaffOrder = { by: "currentAbility", ascending: false };
+
+/** The order instead of it while the current ability is hidden. */
+const BY_NAME: StaffOrder = { by: "name", ascending: true };
 
 /** The columns whose first click sorts from A to Z or from the earliest date; the numbers start with the highest. */
 const FIRST_ASCENDING: ReadonlySet<string> = new Set(["name", "nation", "club", "fullName", "contractExpires"]);
@@ -62,23 +66,30 @@ function StaffBrowserView({ version, active, genderKnown, request }: StaffBrowse
   const [fields, setFields] = useState(() => restored("staffFields", readStaffFields));
   // The sort keys, none until a head is clicked: no order is asked for, and the search answers with the human manager
   // first.
-  const [orders, setOrders] = useState<StaffOrder[]>(() => restored("staffOrders", readOrders));
+  const [picked, setOrders] = useState<StaffOrder[]>(() => restored("staffOrders", readOrders));
   useSnapshot("staffFields", () => fields);
-  useSnapshot("staffOrders", () => orders);
+  useSnapshot("staffOrders", () => picked);
   // Where the layout cannot tell women from men, the bar offers no such choice, and a saved filter that made one is
   // taken without it.
   // Show keeps to the career's favourites or to the profiles it opened last: the list asks again when they change.
   const kept = useKept();
   const filter = toStaffFilter(genderKnown ? fields : { ...fields, gender: "" }, kept);
   const filterCount = countStaffFilters(filter);
+  // A sort by a hidden ability is left aside; where the list's own order is by one, the names take its place.
+  const hidden = useHidden();
+  const orders = picked.filter((key) => !hiddenSort(key.by, hidden));
+  const defaultOrder = hiddenSort(DEFAULT_ORDER.by, hidden) ? BY_NAME : DEFAULT_ORDER;
   // The first key is what the line beside the search box names, and what a saved filter keeps.
-  const order = orders[0] ?? null;
+  const order = orders[0] ?? (defaultOrder === BY_NAME ? BY_NAME : null);
   const sortBy = (by: string, add: boolean) => {
-    const keys = orders.length > 0 ? orders : [DEFAULT_ORDER];
+    const keys = orders.length > 0 ? orders : [defaultOrder];
     setOrders(nextSortKeys(keys, by as StaffOrder["by"], add, FIRST_ASCENDING.has(by)));
   };
   const layout = useTableLayout(LAYOUT_KEY, STAFF_COLUMNS, STAFF_DEFAULT_COLUMNS, LAYOUTS);
-  const asked = { filter, orders: orders.length > 0 ? orders : undefined };
+  const sorts = orders.length > 0 ? orders : undefined;
+  const asked = { filter, orders: sorts ?? (defaultOrder === BY_NAME ? [BY_NAME] : undefined) };
+  // What is exported is as ever, hidden abilities and all.
+  const exported = { filter, orders: sorts };
 
   return (
     <ListBrowser<StaffSummary>
@@ -103,7 +114,7 @@ function StaffBrowserView({ version, active, genderKnown, request }: StaffBrowse
             <SavedFilterControls
               kind={STAFF_FILTERS}
               fields={fields}
-              order={order}
+              order={orders[0] ?? null}
               filtered={filterCount > 0}
               onApply={(savedFields, savedOrder) => {
                 setFields(savedFields);
@@ -115,7 +126,7 @@ function StaffBrowserView({ version, active, genderKnown, request }: StaffBrowse
       }
       toolbarActions={(list) => (
         <>
-          <ExportButton entity="staff" list={list} args={asked} />
+          <ExportButton entity="staff" list={list} args={exported} />
           <MassEditButton entity="staff" filters={{ staffFilter: filter }} list={list} />
         </>
       )}
@@ -124,7 +135,7 @@ function StaffBrowserView({ version, active, genderKnown, request }: StaffBrowse
       columns={{
         layout,
         orders,
-        defaultOrder: DEFAULT_ORDER,
+        defaultOrder,
         onSort: sortBy,
         onOrders: (keys) => setOrders(keys as StaffOrder[]),
       }}

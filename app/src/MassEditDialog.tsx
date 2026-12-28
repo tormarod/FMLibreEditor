@@ -5,6 +5,7 @@
 
 import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { ConcealedField } from "./Ability";
 import { ChangesForm, freshRow, StartFrom, useStarts } from "./ChangesForm";
 import { valueText } from "./editDraft";
 import {
@@ -740,7 +741,9 @@ function PreviewTable({ entity, preview, fields }: PreviewTableProps) {
                     className="change-value"
                     title={isStoredFiner(field) ? changesText.stored(valueChange(row.old, row.new)) : undefined}
                   >
-                    {valueChange(valueText(field, shown(row.old)), valueText(field, shown(row.new)))}
+                    <ConcealedField field={row.field}>
+                      {valueChange(valueText(field, shown(row.old)), valueText(field, shown(row.new)))}
+                    </ConcealedField>
                   </td>
                 </tr>
               );

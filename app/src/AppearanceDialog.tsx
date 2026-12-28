@@ -1,5 +1,5 @@
 // The Appearance dialog, opened from the settings menu: the interface scale, the table density, the limits and colours
-// of the four bands a 1–20 value is coloured by, and whether the accent colour comes from the logo of the user's club.
+// of the four bands a 1–20 value is coloured by, whether the accent colour comes from the logo of the user's club, and which abilities are hidden.
 // Everything applies at once and is kept (see appearance.ts), so the dialog has nothing to save, only Close.
 
 import { useEffect, useId, useRef, useState } from "react";
@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import {
   DEFAULT_LIMITS,
   DENSITIES,
+  HIDE_ABILITY,
   LIMIT_RANGE,
   SCALES,
   resetBands,
@@ -14,6 +15,7 @@ import {
   useAppearance,
   validLimits,
   type Density,
+  type HideAbility,
 } from "./appearance";
 import { intlLocale } from "./i18n";
 import { appearanceText as text } from "./labels";
@@ -26,6 +28,12 @@ const DENSITY_NAMES: Record<Density, string> = {
   compact: text.compact,
   normal: text.normal,
   comfortable: text.comfortable,
+};
+
+const HIDE_NAMES: Record<HideAbility, string> = {
+  none: text.hideNone,
+  potential: text.hidePotential,
+  both: text.hideBoth,
 };
 
 /** The colour of a band as the window shows it now, as `#rrggbb` for a colour input: its own, or the theme's. */
@@ -199,6 +207,25 @@ export function AppearanceDialog({ onClose }: AppearanceDialogProps) {
             </label>
             <p id={id("theme-note")} className="name-hint">
               {text.clubThemeNote}
+            </p>
+          </div>
+
+          <div className="name-field">
+            <label htmlFor={id("hide")}>{text.hideAbility}</label>
+            <select
+              id={id("hide")}
+              value={looks.hideAbility}
+              aria-describedby={id("hide-note")}
+              onChange={(event) => setAppearance({ hideAbility: event.currentTarget.value as HideAbility })}
+            >
+              {HIDE_ABILITY.map((choice) => (
+                <option key={choice} value={choice}>
+                  {HIDE_NAMES[choice]}
+                </option>
+              ))}
+            </select>
+            <p id={id("hide-note")} className="name-hint">
+              {text.hideAbilityNote}
             </p>
           </div>
         </div>

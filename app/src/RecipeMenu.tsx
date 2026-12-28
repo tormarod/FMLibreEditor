@@ -18,6 +18,8 @@ import {
   type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
+import { abilityKind, ConcealedField } from "./Ability";
+import { HIDDEN_MARK, hiddenNow } from "./appearance";
 import { BuildDialog } from "./BuildDialog";
 import { CloneDialog } from "./CloneDialog";
 import { valueText } from "./editDraft";
@@ -443,6 +445,11 @@ function RecipeDialog({ source, entity, uid, name, onClose }: RecipeDialogProps)
 
   const shown = (field: EditField | undefined, stored: number) =>
     valueText(field, field ? shownValue(field, stored) : stored);
+  /** Whether the field `key` holds a hidden ability. */
+  const hiddenKind = (key: string) => {
+    const kind = abilityKind(key);
+    return kind !== null && hiddenNow()[kind];
+  };
   const left = preview === null ? 0 : preview.skipped.length + preview.left.length;
   const canUndo = report !== null && report.applied > 0 && (undone === null || undone.problems.length > 0);
   const applyTitle =
@@ -501,6 +508,8 @@ function RecipeDialog({ source, entity, uid, name, onClose }: RecipeDialogProps)
                     conditionText(condition, entity, byKey),
                     condition.value === null
                       ? profileText.none
+                      : hiddenKind(condition.field)
+                        ? HIDDEN_MARK
                       : condition.field === "age"
                         ? formatNumber(condition.value)
                         : worded(byKey.get(condition.field), condition.value),
@@ -548,7 +557,9 @@ function RecipeDialog({ source, entity, uid, name, onClose }: RecipeDialogProps)
                             className="change-value"
                             title={isStoredFiner(field) ? changesText.stored(valueChange(row.old, row.new)) : undefined}
                           >
-                            {valueChange(shown(field, row.old), shown(field, row.new))}
+                            <ConcealedField field={row.field}>
+                              {valueChange(shown(field, row.old), shown(field, row.new))}
+                            </ConcealedField>
                           </td>
                         </tr>
                       );

@@ -1,6 +1,7 @@
 // How the tables of players the scout found sort: by the scout's own order, or by one of their columns. A missing
 // value sorts last either way, and a tie keeps the scout's order.
 
+import { hiddenSort, type Hidden } from "./appearance";
 import { fold } from "./format";
 import { intlLocale } from "./i18n";
 import type { ColumnOrder } from "./SortHeader";
@@ -50,11 +51,15 @@ function sortValue(entry: Ranked<Suggestion & { similarity?: number }>, by: Foun
   }
 }
 
-/** The rows in the scout's order, sorted as `order` says. */
+/**
+ * The rows in the scout's order, sorted as `order` says; a sort by a hidden ability is left aside for the scout's own.
+ */
 export function sortFound<T extends Suggestion & { similarity?: number }>(
   rows: readonly T[],
-  order: ColumnOrder<FoundSort>,
+  asked: ColumnOrder<FoundSort>,
+  hidden: Hidden,
 ): Ranked<T>[] {
+  const order = hiddenSort(asked.by, hidden) ? SCOUT_ORDER : asked;
   const ranked = rows.map((row, i) => ({ row, rank: i + 1 }));
   const direction = order.ascending ? 1 : -1;
   return ranked.sort((a, b) => {

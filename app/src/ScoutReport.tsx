@@ -3,6 +3,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { NOTHING_HIDDEN, useHidden, type Hidden } from "./appearance";
 import { call } from "./api";
 import { describeError } from "./format";
 import { scoutingText } from "./labels";
@@ -40,19 +41,30 @@ export function ScoutReport({ pick, roles, gameDate, onSimilar, onClose }: Scout
   const [busy, setBusy] = useState<ReportFormat | null>(null);
   const [note, setNote] = useState<string | null>(null);
 
-  useEffect(() => {
-    let live = true;
+  const hidden = useHidden();
+
+  /** The report's picture, without the abilities `leftOut`. */
+  const draw = async (leftOut: Hidden) => {
     const role = (phase: Role["phase"], key: string | null) =>
       roles.find((r) => r.phase === phase && r.key === key);
+    const details = await playerDetails(player.uid);
+    return drawReport({
+      pick,
+      details,
+      inPossession: role("inPossession", pick.suggestion.inPossessionRole),
+      outOfPossession: role("outOfPossession", pick.suggestion.outOfPossessionRole),
+      gameDate,
+      hidden: leftOut,
+    });
+  };
+
+  /** What is saved or copied: the preview, or with abilities hidden in it, one drawn with them all. */
+  const whole = async (preview: HTMLCanvasElement) => (hidden.potential ? draw(NOTHING_HIDDEN) : preview);
+
+  useEffect(() => {
+    let live = true;
     (async () => {
-      const details = await playerDetails(player.uid);
-      const canvas = await drawReport({
-        pick,
-        details,
-        inPossession: role("inPossession", pick.suggestion.inPossessionRole),
-        outOfPossession: role("outOfPossession", pick.suggestion.outOfPossessionRole),
-        gameDate,
-      });
+      const canvas = await draw(hidden);
       const url = URL.createObjectURL(await pngOf(canvas));
       if (live) {
         setDrawn({ state: "done", canvas, url });
@@ -63,7 +75,7 @@ export function ScoutReport({ pick, roles, gameDate, onSimilar, onClose }: Scout
     return () => {
       live = false;
     };
-  }, [pick, roles, gameDate, player.uid]);
+  }, [pick, roles, gameDate, player.uid, hidden]);
 
   // The picture's address is let go with the dialog.
   useEffect(() => () => (drawn.state === "done" ? URL.revokeObjectURL(drawn.url) : undefined), [drawn]);
@@ -75,8 +87,9 @@ export function ScoutReport({ pick, roles, gameDate, onSimilar, onClose }: Scout
     setBusy(format);
     setNote(null);
     try {
+      const canvas = await whole(drawn.canvas);
       const bytes =
-        format === "pdf" ? await pdfOf(drawn.canvas) : new Uint8Array(await (await pngOf(drawn.canvas)).arrayBuffer());
+        format === "pdf" ? await pdfOf(canvas) : new Uint8Array(await (await pngOf(canvas)).arrayBuffer());
       setSaved(await saveScoutReport(player.uid, bytes, format));
     } catch (e) {
       setNote(text.failed(describeError(e)));
@@ -91,7 +104,8 @@ export function ScoutReport({ pick, roles, gameDate, onSimilar, onClose }: Scout
     }
     setNote(null);
     try {
-      const blob = await pngOf(drawn.canvas);
+      // Handed over as it is being drawn: the clipboard takes it only straight from the click.
+      const blob = whole(drawn.canvas).then(pngOf);
       await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
       setNote(text.copied);
     } catch (e) {

@@ -3,6 +3,8 @@
 // first team's tactic can be read, a Gain column says what each would add to the best XI's total fit.
 
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { Concealed } from "./Ability";
+import { hiddenSort, useHidden } from "./appearance";
 import { toPounds } from "./currency";
 import { scoutingSuggest } from "./editing";
 import { currencySymbol, describeError, fold, formatMoney, formatNumber, formatPercent, formatWage } from "./format";
@@ -313,13 +315,22 @@ export function ScoutRecommendations({
   // The table's order: the scout's own until a column is picked; a new brief goes back to it.
   const [order, setOrder] = useState<ColumnOrder<AdviceSort>>(SCOUT_ORDER);
   useEffect(() => setOrder(SCOUT_ORDER), [briefKey]);
+  const spoilers = useHidden();
   const sortBy = (by: AdviceSort) =>
     setOrder({ by, ascending: order.by === by ? !order.ascending : ASCENDING_FIRST.has(by) });
   const rows = useMemo(
-    () => sortAdvice((result?.suggestions ?? []).map((suggestion, i) => ({ suggestion, rank: i + 1 })), order),
-    [result, order],
+    () =>
+      sortAdvice(
+        (result?.suggestions ?? []).map((suggestion, i) => ({ suggestion, rank: i + 1 })),
+        // A sort by a hidden ability is left aside for the scout's own order.
+        hiddenSort(order.by, spoilers) ? SCOUT_ORDER : order,
+      ),
+    [result, order, spoilers],
   );
-  const header = (by: AdviceSort, label: string, className?: string, extra?: ReactNode, title?: string) => (
+  const header = (by: AdviceSort, label: string, className?: string, extra?: ReactNode, title?: string) =>
+    hiddenSort(by, spoilers) ? (
+      <th className={className}>{label}</th>
+    ) : (
     <SortHeader
       by={by}
       order={order}
@@ -330,7 +341,7 @@ export function ScoutRecommendations({
     >
       {extra}
     </SortHeader>
-  );
+    );
 
   const roleNames = [brief.inPossession, brief.outOfPossession].filter(Boolean).map(roleName);
   const more = result !== null && result.suggestions.length >= limit && limit < MOST && result.eligible > limit;
@@ -621,8 +632,12 @@ function OwnOptions({
                 <PlayerName player={f.player} onOpen={onOpen} />
               </span>
               <span className="num muted">{f.player.age ?? text.none}</span>
-              <span className="num">{f.player.currentAbility}</span>
-              <span className="num muted">{f.player.potentialAbility}</span>
+              <span className="num">
+                <Concealed kind="current">{f.player.currentAbility}</Concealed>
+              </span>
+              <span className="num muted">
+                <Concealed kind="potential">{f.player.potentialAbility}</Concealed>
+              </span>
               <FitBar fit={f.fit} title={fitTitle(f)} />
               <RoleAbbreviations inPossession={f.inPossessionRole} outOfPossession={f.outOfPossessionRole} />
               <span className="muted">{familiarity(f.positionRating)}</span>
@@ -684,8 +699,12 @@ function SuggestionRow({
         <PlayerName player={s.player} onOpen={onOpen} sub={<ClubLine player={s.player} owner={owner} />} />
       </td>
       <td className="num">{s.player.age ?? text.none}</td>
-      <td className="num scout-ca">{s.player.currentAbility}</td>
-      <td className="num muted">{s.player.potentialAbility}</td>
+      <td className="num scout-ca">
+        <Concealed kind="current">{s.player.currentAbility}</Concealed>
+      </td>
+      <td className="num muted">
+        <Concealed kind="potential">{s.player.potentialAbility}</Concealed>
+      </td>
       <td>
         <FitBar fit={s.fit} title={fitTitle(s)} />
         {/* The roles he was measured for: those asked for, or the best of the position's for him. */}

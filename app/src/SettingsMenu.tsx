@@ -9,6 +9,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { onAppearanceAsked } from "./appearance";
 import { AppearanceDialog } from "./AppearanceDialog";
 import { CareerDialog } from "./CareerDialog";
 import { CURRENCIES, currency, setCurrency, type Currency } from "./currency";
@@ -275,6 +276,9 @@ export function SettingsMenu({ busy, career, onCareer, onCareerChanged, onFreeze
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const open = anchor !== null;
+
+  // A page about hidden abilities asks for the Appearance dialog too (see `HiddenNote.tsx`).
+  useEffect(() => onAppearanceAsked(() => setAppearanceOpen(true)), []);
 
   const show = () => {
     const box = button.current?.getBoundingClientRect();

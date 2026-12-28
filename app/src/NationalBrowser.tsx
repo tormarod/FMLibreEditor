@@ -789,10 +789,10 @@ function NationalSquad({ team, players, captain, viceCaptain, version, actions }
                   <td className="num">{player.age ?? profileText.none}</td>
                   <td>{player.club ?? <span className="muted">{profileText.none}</span>}</td>
                   <td className="num">
-                    <Ability value={player.currentAbility} />
+                    <Ability kind="current" value={player.currentAbility} />
                   </td>
                   <td className="num">
-                    <Ability value={player.potentialAbility} />
+                    <Ability kind="potential" value={player.potentialAbility} />
                   </td>
                   <td className="num">{percentText(player.condition)}</td>
                   <td className="num">{percentText(player.matchSharpness)}</td>

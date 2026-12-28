@@ -3,6 +3,8 @@
 // join and what he would cost, and the actions on him. Any column with a title sorts it.
 
 import type { ReactNode } from "react";
+import { Concealed } from "./Ability";
+import { hiddenSort, useHidden } from "./appearance";
 import { formatMoney, formatPercent, formatWage } from "./format";
 import { scoutingText as text, wagePerPeriodShort } from "./labels";
 import { ClubLine, FitBar, PlayerName, ProbabilityInfo, reasonText, RowActions, type RowHandlers, shortMoney, shortWage, signed } from "./ScoutParts";
@@ -55,7 +57,14 @@ export function FoundTable<T extends Suggestion>({
   actions,
   className,
 }: FoundTableProps<T>) {
-  const header = (by: FoundSort, label: string, headClass?: string, extra?: ReactNode) => (
+  const hidden = useHidden();
+  const header = (by: FoundSort, label: string, headClass?: string, extra?: ReactNode) =>
+    // A hidden ability sorts nothing.
+    hiddenSort(by, hidden) ? (
+      <th key={by} className={headClass}>
+        {label}
+      </th>
+    ) : (
     <SortHeader
       key={by}
       by={by}
@@ -67,7 +76,7 @@ export function FoundTable<T extends Suggestion>({
     >
       {extra}
     </SortHeader>
-  );
+    );
   const extraHeader = (column: ExtraColumn<T>) =>
     column.sort && typeof column.label === "string" ? (
       header(column.sort, column.label, column.className)
@@ -108,8 +117,12 @@ export function FoundTable<T extends Suggestion>({
                 <PlayerName player={s.player} onOpen={onOpen} sub={<ClubLine player={s.player} owner={owner} />} />
               </td>
               <td className="num">{s.player.age ?? text.none}</td>
-              <td className="num scout-ca">{s.player.currentAbility}</td>
-              <td className="num muted">{s.player.potentialAbility}</td>
+              <td className="num scout-ca">
+                <Concealed kind="current">{s.player.currentAbility}</Concealed>
+              </td>
+              <td className="num muted">
+                <Concealed kind="potential">{s.player.potentialAbility}</Concealed>
+              </td>
               {middle.map((column) => (
                 <td key={column.key} className={column.className}>
                   {column.cell(s)}

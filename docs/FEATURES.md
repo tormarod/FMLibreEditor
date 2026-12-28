@@ -354,3 +354,8 @@ Even so: use it with offline, single-player saves, and back up your save before 
   comfortable rows, the colours and limits of the attribute bands, an accent colour taken
   from your club's logo, and the dynamic club theme, which shows a club's own colours in its
   profile and its players'. Six themes: System, Light, Dark, Navy, Black and High contrast.
+- **Hide abilities**, in Appearance, for playing without spoilers: hide potential ability, or
+  potential and current, of players and staff. A hidden value is a mark that shows it while you
+  point at it or reach it with the keyboard; editing shows it too. Lists cannot be sorted or
+  filtered by it, and pages that are about nothing but potential say so instead. Exports, and
+  saved or copied scout reports, keep the values.

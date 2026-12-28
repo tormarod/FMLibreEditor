@@ -2,14 +2,25 @@
 // which its attribute rows mark with a lock.
 
 import { createContext, useEffect, useMemo, useState } from "react";
+import { abilityKind } from "./Ability";
+import { HIDDEN_MARK, hiddenNow } from "./appearance";
 import { attributeRules } from "./editing";
 import { formatDate } from "./format";
 import { intlLocale } from "./i18n";
 import { freezerText as text } from "./labels";
 import type { RuleRow } from "./types";
 
-/** What a rule holds a value to, as text: "does not get worse", "stays 15", "12 to 15". */
-export function ruleText({ kind, at, least, most }: RuleRow): string {
+/**
+ * What a rule holds a value to, as text: "does not get worse", "stays 15", "12 to 15". The figures of a rule on a hidden
+ * ability are the mark.
+ */
+export function ruleText(rule: RuleRow): string {
+  const said = wholeRuleText(rule);
+  const kind = abilityKind(rule.field);
+  return kind !== null && hiddenNow()[kind] ? said.replace(/\d+/g, HIDDEN_MARK) : said;
+}
+
+function wholeRuleText({ kind, at, least, most }: RuleRow): string {
   if (kind === "keep") {
     return text.ruleKeep;
   }

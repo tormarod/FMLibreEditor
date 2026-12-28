@@ -6,6 +6,7 @@
 
 import { useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useHidden } from "./appearance";
 import { Ability } from "./Ability";
 import { registerPlayers, squadLists, undoBatch } from "./editing";
 import { describeError, formatNumber } from "./format";
@@ -141,14 +142,18 @@ export function RegistrationDialog({ club, player, onClose }: RegistrationDialog
     () => (list?.limits ?? []).filter((limit) => limit.scope === "squad").map(limitRow),
     [list],
   );
-  // The players in the order they are shown: those on the list first, then the best. Ticking one leaves him in his place.
+  // The players in the order they are shown: those on the list first, then the best (by name where the current ability
+  // is hidden). Ticking one leaves him in his place.
+  const hidden = useHidden();
   const players = useMemo(() => {
     const registered = new Set(list?.registered);
     return [...(read?.players ?? [])].sort(
       (a, b) =>
-        Number(registered.has(b.uid)) - Number(registered.has(a.uid)) || b.currentAbility - a.currentAbility || a.uid - b.uid,
+        Number(registered.has(b.uid)) - Number(registered.has(a.uid)) ||
+        (hidden.current ? a.name.localeCompare(b.name) : b.currentAbility - a.currentAbility) ||
+        a.uid - b.uid,
     );
-  }, [read, list]);
+  }, [read, list, hidden]);
 
   // His row is brought into view, once the players are there.
   const found = useRef<HTMLTableRowElement>(null);
@@ -271,7 +276,7 @@ export function RegistrationDialog({ club, player, onClose }: RegistrationDialog
         <td>{one.positions[0] === undefined ? profileText.none : positionLabel(one.positions[0])}</td>
         <td className="num">{one.age ?? profileText.none}</td>
         <td className="num">
-          <Ability value={one.currentAbility} />
+          <Ability kind="current" value={one.currentAbility} />
         </td>
         <td className="registration-notes">
           {tagsOf(one.uid, limits).map((limit) => (

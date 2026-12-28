@@ -4,6 +4,8 @@
 // of it is written to the game.
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Concealed } from "./Ability";
+import { HIDDEN_MARK, hiddenNow, useHidden } from "./appearance";
 import { call } from "./api";
 import { describeError, formatDate, formatNumber, formatPercent } from "./format";
 import { positionLabel, scoutingText } from "./labels";
@@ -38,6 +40,8 @@ interface ScoutWatchProps {
 }
 
 export function ScoutWatch({ version, shown, onShow, onOpen, onOpenUid, onSimilar, onPlan }: ScoutWatchProps) {
+  // The notices say their amounts as the setting has them (see `shownAmount`).
+  useHidden();
   const { lists, notices, unread, kept } = useWatch();
   const [making, setMaking] = useState(false);
   const list = lists.find((one) => one.id === shown);
@@ -155,7 +159,7 @@ function Notices({
                   <strong>
                     {single
                       ? words.one(shownAmount(notice.kind, first.amount), first.club ?? "")
-                      : words.many(formatNumber(notice.count), first === undefined ? "" : formatNumber(first.amount))}
+                      : words.many(formatNumber(notice.count), first === undefined ? "" : shownAmount(notice.kind, first.amount))}
                   </strong>
                   <span className="muted">
                     {formatDate(notice.date)}
@@ -215,9 +219,16 @@ function Notices({
   );
 }
 
-/** A notice's amount as its words take it: a percentage for a value, a number for the rest. */
+/**
+ * A notice's amount as its words take it: a percentage for a value, a number for the rest; the mark for a hidden
+ * ability, or for what was gained of one.
+ */
 const shownAmount = (kind: WatchNotice["kind"], amount: number) =>
-  kind === "valueUp" || kind === "valueDown" ? formatPercent(Math.abs(amount)) : formatNumber(amount);
+  (kind === "grew" && hiddenNow().current) || ((kind === "youth" || kind === "newgens") && hiddenNow().potential)
+    ? HIDDEN_MARK
+    : kind === "valueUp" || kind === "valueDown"
+      ? formatPercent(Math.abs(amount))
+      : formatNumber(amount);
 
 /** A list: its name, its players with what changed since each was added, and what is done with it. */
 function ListView({
@@ -422,11 +433,19 @@ function ListRow({
       </td>
       <td className="scout-youth-positions">{player.positions.slice(0, 2).map(positionLabel).join(" ")}</td>
       <td className="num scout-ca">
-        {player.currentAbility}
-        <Delta points={row.gained} shown={signed} />
+        <Concealed kind="current">
+          {player.currentAbility}
+          <Delta points={row.gained} shown={signed} />
+        </Concealed>
       </td>
-      <td className="num">{player.potentialAbility}</td>
-      <td className="num">{row.gainedLately === null ? scoutingText.none : row.gainedLately === 0 ? "0" : signed(row.gainedLately)}</td>
+      <td className="num">
+        <Concealed kind="potential">{player.potentialAbility}</Concealed>
+      </td>
+      <td className="num">
+        <Concealed kind="current">
+          {row.gainedLately === null ? scoutingText.none : row.gainedLately === 0 ? "0" : signed(row.gainedLately)}
+        </Concealed>
+      </td>
       <td className="num">
         {player.value === null || player.value <= 0 ? scoutingText.none : shortMoney(player.value)}
         <Delta points={row.valueChange} shown={(percent) => formatPercent(percent, { signDisplay: "exceptZero" })} />

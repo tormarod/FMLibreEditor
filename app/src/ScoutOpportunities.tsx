@@ -3,6 +3,8 @@
 // wonderkids. One answer counts every list, so the cards show how many each holds; the one picked fills the table.
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { HiddenNote } from "./HiddenNote";
+import { HIDDEN_MARK, useHidden } from "./appearance";
 import { toPounds } from "./currency";
 import { currencySymbol, describeError, formatNumber } from "./format";
 import { InfoTip } from "./InfoTip";
@@ -159,7 +161,8 @@ export function ScoutOpportunities({
   useEffect(() => setOrder(SCOUT_ORDER), [briefKey]);
   // The items shown are those of the list asked for: while another one loads, the last answer's own list stays.
   const items = result?.items ?? [];
-  const rows = useMemo(() => sortFound(items, order), [items, order]);
+  const spoilers = useHidden();
+  const rows = useMemo(() => sortFound(items, order, spoilers), [items, order, spoilers]);
   const counts = new Map(result?.counts.map((c) => [c.kind, c]) ?? []);
   const starters = new Map<string, Fitting>(result?.starters.map((s) => [s.position, s]) ?? []);
   const starterAt = (position: string) => starters.get(position) ?? null;
@@ -244,8 +247,8 @@ export function ScoutOpportunities({
           {result
             ? text.summary(
                 text.kinds[shownKind],
-                formatNumber(result.lowest),
-                formatNumber(result.highest),
+                spoilers.current ? HIDDEN_MARK : formatNumber(result.lowest),
+                spoilers.current ? HIDDEN_MARK : formatNumber(result.highest),
                 formatNumber(result.pool),
               )
             : searching
@@ -264,7 +267,11 @@ export function ScoutOpportunities({
         )}
       </div>
 
-      {result &&
+      {/* The wonderkids are those with the most potential. */}
+      {shownKind === "wonderkid" && spoilers.potential ? (
+        <HiddenNote />
+      ) : (
+        result &&
         (items.length === 0 ? (
           <p className="empty">{shownKind === "wonderkid" ? text.emptyWonderkids : text.empty}</p>
         ) : (
@@ -311,7 +318,8 @@ export function ScoutOpportunities({
               onPlan: () => onPlan(o.player),
             })}
           />
-        ))}
+        ))
+      )}
       {more && (
         <button type="button" className="scout-more" onClick={() => setLimit(Math.min(MOST, limit + PAGE))}>
           {scoutingText.showMore(PAGE)}

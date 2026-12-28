@@ -1,6 +1,7 @@
 // How the window looks, beyond the theme: the interface scale, the table density, the limits and colours of the four
 // bands a 1–20 value is coloured by, whether the accent colour is taken from the logo of the user's club, and whether
-// a profile shows its club's own colours. Set in
+// a profile shows its club's own colours; and whether
+// players' and staff's abilities are hidden from view (see `Ability.tsx`). Set in
 // the Appearance dialog (see AppearanceDialog.tsx), kept in the window's storage, and applied as soon as this module
 // loads (see `main.tsx`), as the theme is, so that the window opens as it was left. Every change applies at once; the
 // components that depend on it hear of it through `useAppearance`.
@@ -17,6 +18,29 @@ export type Density = "compact" | "normal" | "comfortable";
 export const SCALES: readonly number[] = [0.8, 0.9, 1, 1.1, 1.25, 1.5];
 
 export const DENSITIES: readonly Density[] = ["compact", "normal", "comfortable"];
+
+/** Which abilities are kept out of sight: none, the potential one, or the current one too. */
+export type HideAbility = "none" | "potential" | "both";
+
+export const HIDE_ABILITY: readonly HideAbility[] = ["none", "potential", "both"];
+
+/** The mark in place of a hidden value, and in a text that would hold one. */
+export const HIDDEN_MARK = "••";
+
+/** Whether each of the two abilities is hidden: whenever the current one is, the potential one is too. */
+export interface Hidden {
+  current: boolean;
+  potential: boolean;
+}
+
+/** Nothing hidden: for what is exported. */
+export const NOTHING_HIDDEN: Hidden = { current: false, potential: false };
+
+const HIDDEN: Record<HideAbility, Hidden> = {
+  none: NOTHING_HIDDEN,
+  potential: { current: false, potential: true },
+  both: { current: true, potential: true },
+};
 
 /** The highest value of each of the first three bands, as FM has them: 1–5, 6–10, 11–15 and 16–20. */
 export const DEFAULT_LIMITS: readonly [number, number, number] = [5, 10, 15];
@@ -38,6 +62,8 @@ export interface Appearance {
    * line under its open tab and the ground of its picture (see `clubColours.ts`). On until the user turns it off.
    */
   clubTheme: boolean;
+  /** The abilities hidden from view, of players and staff alike. What is exported has them as ever. */
+  hideAbility: HideAbility;
 }
 
 const DEFAULTS: Appearance = {
@@ -47,6 +73,7 @@ const DEFAULTS: Appearance = {
   bandColours: [null, null, null, null],
   clubAccent: false,
   clubTheme: true,
+  hideAbility: "none",
 };
 
 const STORAGE_KEY = "fmlibre.appearance";
@@ -77,7 +104,7 @@ function readAppearance(): Appearance {
   } catch {
     // Without storage, or with something else in it, the window looks as it does by default.
   }
-  const { scale, density, limits, bandColours, clubAccent, clubTheme } = saved;
+  const { scale, density, limits, bandColours, clubAccent, clubTheme, hideAbility } = saved;
   const colours = Array.isArray(bandColours) && bandColours.length === 4 ? bandColours : [];
   return {
     scale: typeof scale === "number" && SCALES.includes(scale) ? scale : DEFAULTS.scale,
@@ -92,6 +119,7 @@ function readAppearance(): Appearance {
     ],
     clubAccent: clubAccent === true,
     clubTheme: clubTheme !== false,
+    hideAbility: HIDE_ABILITY.find((choice) => choice === hideAbility) ?? DEFAULTS.hideAbility,
   };
 }
 
@@ -115,6 +143,41 @@ const snapshot = () => current;
 export function useAppearance(): Appearance {
   return useSyncExternalStore(subscribe, snapshot, snapshot);
 }
+
+/** Which abilities are hidden now, and a new render of the component whenever that changes. */
+export function useHidden(): Hidden {
+  return HIDDEN[useAppearance().hideAbility];
+}
+
+/** Which abilities are hidden now, outside a component. */
+export const hiddenNow = (): Hidden => HIDDEN[current.hideAbility];
+
+/** Whether sorting by `by` would give away a hidden ability: such a sort is not offered, and one kept is left out. */
+export const hiddenSort = (by: string, hidden: Hidden): boolean =>
+  ((by === "currentAbility" || by === "ca") && hidden.current) ||
+  ((by === "potentialAbility" || by === "pa") && hidden.potential);
+
+/**
+ * What a search for a person is asked besides its query, where its best current ability first would give a hidden one
+ * away: the names in order. Nothing otherwise, so that the search is asked as ever.
+ */
+export const searchOrder = () => (current.hideAbility === "both" ? { orders: [{ by: "name", ascending: true }] } : {});
+
+const askers = new Set<() => void>();
+
+/** Calls `open` whenever a part of the window asks for the Appearance dialog, until the cleanup is run. */
+export function onAppearanceAsked(open: () => void): () => void {
+  askers.add(open);
+  return () => {
+    askers.delete(open);
+  };
+}
+
+/**
+ * Asks for the Appearance dialog from elsewhere than the settings menu, which opens it: what asked may be gone once
+ * the setting is changed.
+ */
+export const askForAppearance = (): void => askers.forEach((open) => open());
 
 /** The limits of the bands in use, for `tierClass`. */
 export const bandLimits = (): readonly [number, number, number] => current.limits;

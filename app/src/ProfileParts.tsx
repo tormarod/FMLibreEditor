@@ -373,11 +373,11 @@ export function ProfileFrame(props: ProfileFrameProps) {
                       <div className="profile-abilities">
                         <abbr title={profileText.currentAbility}>{profileText.currentAbilityShort}</abbr>
                         <EditableValue field="current_ability">
-                          <Ability value={currentAbility} />
+                          <Ability kind="current" value={currentAbility} />
                         </EditableValue>
                         <abbr title={profileText.potentialAbility}>{profileText.potentialAbilityShort}</abbr>
                         <EditableValue field="potential_ability">
-                          <Ability value={potentialAbility} />
+                          <Ability kind="potential" value={potentialAbility} />
                         </EditableValue>
                       </div>
                     ))}

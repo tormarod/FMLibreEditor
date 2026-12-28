@@ -3,6 +3,7 @@
 // into words.
 
 import { type ReactNode } from "react";
+import { HIDDEN_MARK, hiddenNow, type Hidden } from "./appearance";
 import { formatMoney, formatNumber, formatWage } from "./format";
 import { InfoTip } from "./InfoTip";
 import { profileText, scoutingText as text, wagePerPeriodShort } from "./labels";
@@ -244,14 +245,16 @@ export function rolesFor(roles: Role[], positions: ScoutPosition[], position: st
 const MONEY_WHY: ReadonlySet<string> = new Set(["releaseClause", "inTheRed"]);
 
 /** What makes a player an opportunity, in words: "Contract ends in 169 days", "Release clause £6.1M (value £7.3M)". */
-export function whyText(why: Why): string {
+export function whyText(why: Why, hidden: Hidden = hiddenNow()): string {
   const say = text.why[why.code];
   if (!say) {
     return why.code;
   }
   const shown = (value: number | null) =>
     value === null ? "" : MONEY_WHY.has(why.code) ? shortMoney(value) : String(Math.round(value));
-  return say(shown(why.value), why.against === null ? null : shortMoney(why.against));
+  // A wonderkid's reason is his potential.
+  const value = why.code === "wonderkid" && hidden.potential ? HIDDEN_MARK : shown(why.value);
+  return say(value, why.against === null ? null : shortMoney(why.against));
 }
 
 /** "Better than your no. 1", "Close to your no. 1", "Below your no. 1", or nothing when the club has no one there. */

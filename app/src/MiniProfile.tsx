@@ -90,9 +90,9 @@ function Abilities({ current, potential }: { current: number; potential: number 
   return (
     <span className="mini-profile-abilities">
       <abbr title={profileText.currentAbility}>{profileText.currentAbilityShort}</abbr>
-      <Ability value={current} />
+      <Ability kind="current" value={current} />
       <abbr title={profileText.potentialAbility}>{profileText.potentialAbilityShort}</abbr>
-      <Ability value={potential} />
+      <Ability kind="potential" value={potential} />
     </span>
   );
 }

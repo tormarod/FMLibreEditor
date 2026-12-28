@@ -6,6 +6,8 @@
 // Potential, ability and character are the game's; the rest are the editor's estimates.
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useHidden } from "./appearance";
+import { HiddenNote } from "./HiddenNote";
 import { ClubSearch } from "./ClubSearch";
 import { nationList } from "./fieldTables";
 import { describeError, formatDate, formatMoney, formatPercent } from "./format";
@@ -108,6 +110,7 @@ export function ScoutWonderkids({
   onPlan,
   hidden,
 }: ScoutWonderkidsProps) {
+  const spoilers = useHidden();
   const briefKey = JSON.stringify(brief);
   const [limit, setLimit] = useState(PAGE);
   useEffect(() => setLimit(PAGE), [briefKey]);
@@ -201,6 +204,14 @@ export function ScoutWonderkids({
   const players = result?.players ?? [];
   const more = result !== null && players.length >= limit && limit < MOST && result.found > limit;
 
+  // All of it is about who has the most to come.
+  if (spoilers.potential) {
+    return (
+      <div className="scout-wonderkids" hidden={hidden}>
+        <HiddenNote />
+      </div>
+    );
+  }
   return (
     <div className="scout-wonderkids" hidden={hidden}>
       <div className="scout-filterbar">

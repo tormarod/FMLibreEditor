@@ -23,6 +23,8 @@ import {
 } from "react";
 import { EditInput, ReportText } from "./EditControls";
 import { inputState, judge, summarize, valueText, type Pending, type Typed } from "./editDraft";
+import { abilityKind } from "./Ability";
+import { hiddenNow } from "./appearance";
 import { applyEdits, isStoredFiner, readValues, shownValue } from "./editing";
 import { fieldTable } from "./fieldTables";
 import { describeError } from "./format";
@@ -277,7 +279,15 @@ export function useCellEditing<Row extends { uid: number }>(setup: CellSetup<Row
     }
     const fit = editableFor(start);
     // A field the game does not let the editor change for him now (no contract, say) has no input.
-    const target = column === undefined ? fit[0] : fit.find((other) => other.id === column.id);
+    // Without a column, a hidden ability is not the one to open: its input would show it unasked.
+    const hidden = hiddenNow();
+    const target =
+      column === undefined
+        ? fit.find((other) => {
+            const kind = abilityKind(other.field ?? "");
+            return kind === null || !hidden[kind];
+          })
+        : fit.find((other) => other.id === column.id);
     if (target !== undefined) {
       openAt({ uid: row.uid, name: name(row), index, start }, target);
     }
@@ -468,6 +478,11 @@ export function useCellEditing<Row extends { uid: number }>(setup: CellSetup<Row
         className: `${className} cell-pending`,
         title: editText.was(valueText(field, shownValue(field, stored))),
       };
+      // The hover text would give a hidden ability away.
+      const kind = abilityKind(key);
+      if (kind !== null && hiddenNow()[kind]) {
+        marked.title = "";
+      }
       const td = cell as ReactElement<{ className?: string; title?: string }>;
       return cloneElement(td, marked, column.written?.(verdict.shown) ?? valueText(field, verdict.shown));
     },

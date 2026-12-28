@@ -9,6 +9,7 @@
 
 import { useContext, useEffect, useId, useRef, useState, type MouseEvent, type Ref } from "react";
 import { createPortal } from "react-dom";
+import { hiddenNow, useHidden } from "./appearance";
 import { Ability } from "./Ability";
 import { BackroomDialog } from "./BackroomDialog";
 import { ClubSearch } from "./ClubSearch";
@@ -83,7 +84,10 @@ const JOB_ORDER: readonly number[] = [
 
 const collator = new Intl.Collator(intlLocale);
 
-/** The staff in the table's order: you first, then by job (see `JOB_ORDER`), the best first in each job. */
+/**
+ * The staff in the table's order: you first, then by job (see `JOB_ORDER`), the best first in each job, or by name
+ * where the current ability is hidden.
+ */
 function inOrder(rows: readonly ClubStaffRow[]): ClubStaffRow[] {
   const place = (job: number | null) => {
     const at = job === null ? -1 : JOB_ORDER.indexOf(job);
@@ -93,7 +97,7 @@ function inOrder(rows: readonly ClubStaffRow[]): ClubStaffRow[] {
     (a, b) =>
       Number(b.isHuman) - Number(a.isHuman) ||
       place(a.job) - place(b.job) ||
-      b.currentAbility - a.currentAbility ||
+      (hiddenNow().current ? 0 : b.currentAbility - a.currentAbility) ||
       collator.compare(a.name, b.name),
   );
 }
@@ -196,6 +200,8 @@ export function ClubStaffTab({ club, version, panel }: ClubStaffTabProps) {
   // Set while a write may take the button that has focus out of play.
   const refocus = useRef(false);
 
+  // The order of the rows, which follows the setting (see `inOrder`).
+  useHidden();
   const rows = loaded?.details ? inOrder(loaded.details) : null;
   // Those Release all releases. Move all moves no one else: you, the board and the like stay either way.
   const leaving = rows?.filter((row) => row.stays === null) ?? [];
@@ -543,10 +549,10 @@ function StaffRow({ row, onOpen }: StaffRowProps) {
       <td>{row.job === null ? <span className="muted">{profileText.none}</span> : jobLabel(row.job)}</td>
       <td className="num">{row.age ?? profileText.none}</td>
       <td className="num">
-        <Ability value={row.currentAbility} />
+        <Ability kind="current" value={row.currentAbility} />
       </td>
       <td className="num">
-        <Ability value={row.potentialAbility} />
+        <Ability kind="potential" value={row.potentialAbility} />
       </td>
       <td data-tip={row.stays ? describeError(row.stays) : undefined}>{row.stays && staysLabel(row.stays)}</td>
     </tr>
@@ -785,6 +791,7 @@ function MoveAllDialog({ club, onMove, onClose }: MoveAllDialogProps) {
   }, [to]);
 
   const current = to !== null && plan?.to === to.uid ? plan : null;
+  useHidden();
   const rows = current && "rows" in current ? inOrder(current.rows) : null;
   const leaving = rows?.filter((row) => row.stays === null) ?? [];
   const staying = rows?.filter((row) => row.stays !== null) ?? [];

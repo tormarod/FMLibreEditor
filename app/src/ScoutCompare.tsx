@@ -4,6 +4,7 @@
 
 import { type CSSProperties, type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { hiddenNow } from "./appearance";
 import { Ability } from "./Ability";
 import { useAppearance } from "./appearance";
 import { bestColumns, type Column, ComparisonTable } from "./ComparisonDialog";
@@ -203,7 +204,8 @@ export function ScoutCompare({ position, starter, picks, pool, roles, positions,
                   <option value="">{text.addNone}</option>
                   {addable.map((pick) => (
                     <option key={pick.suggestion.player.uid} value={pick.suggestion.player.uid}>
-                      {pick.suggestion.player.name} · {pick.suggestion.player.currentAbility}
+                      {pick.suggestion.player.name}
+                      {!hiddenNow().current && ` · ${pick.suggestion.player.currentAbility}`}
                     </option>
                   ))}
                 </select>
@@ -488,9 +490,9 @@ function Head({
         <div className="compare-age">{player.age === null ? scoutingText.none : text.age(player.age)}</div>
         <div className="compare-abilities">
           <abbr title={scoutingText.sortNames.ca}>{scoutingText.columns.ca}</abbr>
-          <Ability value={details?.currentAbility ?? player.currentAbility} />
+          <Ability kind="current" value={details?.currentAbility ?? player.currentAbility} />
           <abbr title={scoutingText.sortNames.pa}>{scoutingText.columns.pa}</abbr>
-          <Ability value={details?.potentialAbility ?? player.potentialAbility} />
+          <Ability kind="potential" value={details?.potentialAbility ?? player.potentialAbility} />
         </div>
         {error && (
           <div className="compare-error" role="alert">

@@ -3,6 +3,8 @@
 // attributes that changed. Nothing here writes to the game, or reads it: the records are the app's own.
 
 import { useEffect, useState } from "react";
+import { useHidden } from "./appearance";
+import { HiddenNote } from "./HiddenNote";
 import { call } from "./api";
 import { PlayerDevelopmentSpeed } from "./DevelopmentSpeed";
 import { formatDate, formatMoney } from "./format";
@@ -42,8 +44,9 @@ export const changeTitle = (change: Change, shown: (value: number) => string = S
  * since the first record of him. A button, which opens the Development tab. Nothing while it has not moved.
  */
 export function AbilityTrend({ progress, onOpen }: { progress: PlayerProgress; onOpen: () => void }) {
+  const hidden = useHidden();
   const change = changeOf(progress, CURRENT_ABILITY, referenceOf(progress, DEFAULT_RANGE));
-  if (!change) {
+  if (!change || hidden.current) {
     return null;
   }
   const delta = change.to - change.from;
@@ -105,7 +108,8 @@ export function useEarlierAbilities(
  * signed number whose hover text says from what and since when. Nothing while it has not moved.
  */
 export function AbilityChange({ now, earlier }: { now: number; earlier: EarlierAbility | undefined }) {
-  if (!earlier || earlier.currentAbility === now) {
+  const hidden = useHidden();
+  if (hidden.current || !earlier || earlier.currentAbility === now) {
     return null;
   }
   const delta = now - earlier.currentAbility;
@@ -227,9 +231,13 @@ function ProgressBody({ progress, range, onRange }: ProgressBodyProps) {
   const reference = referenceOf(progress, shown) ?? 0;
   const dates = progress.dates.slice(reference);
   const series = (field: string) => progress.series[field]?.slice(reference);
-  const current = series(CURRENT_ABILITY);
+  // A hidden ability has no line, and no part in the scale.
+  const hidden = useHidden();
+  const current = hidden.current ? undefined : series(CURRENT_ABILITY);
   // A potential below zero is a range the game has yet to settle, not a number to draw.
-  const potential = series(POTENTIAL_ABILITY)?.map((value) => (value !== null && value > 0 ? value : null));
+  const potential = hidden.potential
+    ? undefined
+    : series(POTENTIAL_ABILITY)?.map((value) => (value !== null && value > 0 ? value : null));
   const value = series(VALUE);
   // A paced player: under his current ability, what the game gave him, and how much of the period's rise each gave.
   const given = givenOf(progress)?.slice(reference);
@@ -256,6 +264,13 @@ function ProgressBody({ progress, range, onRange }: ProgressBodyProps) {
         )}
         <p className="progress-recorded">{text.recorded(progress.dates.length - 1, formatDate(progress.dates[0]))}</p>
       </div>
+
+      {hidden.current && (
+        <section className="profile-group">
+          <h3>{text.abilityTitle}</h3>
+          <HiddenNote />
+        </section>
+      )}
 
       {current && (
         <section className="profile-group">

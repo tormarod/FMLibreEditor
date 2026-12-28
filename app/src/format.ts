@@ -1,3 +1,4 @@
+import { HIDDEN_MARK, hiddenNow } from "./appearance";
 import { type Currency, currency, inCurrency, toShown } from "./currency";
 import { intlLocale, strings } from "./i18n";
 import type { Failure, FmDate, GameInfo, Storefront } from "./types";
@@ -104,7 +105,10 @@ export function describeError(error: unknown): string {
   if (isFailure(error)) {
     const say = strings.errors[error.code];
     // The Rust side words its messages as clauses ("the player is on loan; ..."); here they stand on their own.
-    return say ? say(readableParams(error.params)) : error.message.charAt(0).toUpperCase() + error.message.slice(1);
+    // A sentence of the game's side may hold a hidden ability: one the app words is given the mark instead.
+    return say
+      ? say(readableParams(withoutHidden(error.params)))
+      : error.message.charAt(0).toUpperCase() + error.message.slice(1);
   }
   return error instanceof Error ? error.message : String(error);
 }
@@ -126,6 +130,29 @@ const PERCENT_FIELDS: ReadonlySet<string> = new Set(["condition", "match_sharpne
 
 /** The fields whose value is a price in pence. */
 const PRICE_FIELDS: ReadonlySet<string> = new Set(["finance.ticket_price"]);
+
+/**
+ * A failure's parameters without the hidden abilities among them: the one a message names is left out, which the
+ * dictionary words without it, and a value of a hidden field is the mark.
+ */
+function withoutHidden(params: Record<string, string>): Record<string, string> {
+  const hidden = hiddenNow();
+  const shown = { ...params };
+  if (hidden.current) {
+    delete shown.ability;
+  }
+  if (hidden.potential) {
+    delete shown.potential;
+  }
+  if ((hidden.current && params.field === "current_ability") || (hidden.potential && params.field === "potential_ability")) {
+    for (const key of VALUE_PARAMS) {
+      if (shown[key] !== undefined) {
+        shown[key] = HIDDEN_MARK;
+      }
+    }
+  }
+  return shown;
+}
 
 /**
  * A failure's parameters as a sentence shows them: amounts with the language's separators, the values of a date field

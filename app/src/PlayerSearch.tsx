@@ -3,6 +3,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { call } from "./api";
+import { searchOrder } from "./appearance";
 import { describeError } from "./format";
 import { positionLabel, scoutingText } from "./labels";
 import { PersonFace, PICTURE_SIZE, WithPicture } from "./Picture";
@@ -35,7 +36,7 @@ export function PlayerSearch({ label, placeholder, onPick }: PlayerSearchProps) 
       return;
     }
     const timer = window.setTimeout(() => {
-      call<PlayerPage>("search_players", { query: typed, limit: MATCHES }).then(
+      call<PlayerPage>("search_players", { query: typed, limit: MATCHES, ...searchOrder() }).then(
         (page) => {
           if (mine === seq.current) {
             setMatches(page.rows);

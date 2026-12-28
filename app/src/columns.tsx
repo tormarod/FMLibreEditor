@@ -26,6 +26,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Ability } from "./Ability";
+import { hiddenSort, useHidden } from "./appearance";
 import { PLAYER_ATTRIBUTES, STAFF_ATTRIBUTES } from "./AttributeFilters";
 import { formatDate, formatMoney, formatWage } from "./format";
 import { strings } from "./i18n";
@@ -568,6 +569,7 @@ export function HeadRow<Row>({ layout, orders, defaultOrder, onSort, onOrders }:
     }
   };
 
+  const hidden = useHidden();
   const { shown } = layout;
   const keys = orders.length > 0 ? orders : [defaultOrder];
   return (
@@ -578,7 +580,8 @@ export function HeadRow<Row>({ layout, orders, defaultOrder, onSort, onOrders }:
         const direction = place < 0 ? undefined : keys[place].ascending ? "ascending" : "descending";
         const rank = keys.length > 1 && place >= 0 ? place + 1 : undefined;
         const mark = drop === at ? "drop-before" : drop === shown.length && at === shown.length - 1 ? "drop-after" : "";
-        const sort = column.sort;
+        // A hidden ability sorts nothing: that would give it away.
+        const sort = column.sort !== undefined && hiddenSort(column.sort, hidden) ? undefined : column.sort;
         return (
           <th
             key={column.id}
@@ -600,7 +603,7 @@ export function HeadRow<Row>({ layout, orders, defaultOrder, onSort, onOrders }:
             onKeyDown={(event) => onHeadKey(event, column.id, at)}
           >
             {sort === undefined ? (
-              <span title={column.title}>{column.label}</span>
+              <span title={column.sort === undefined ? column.title : column.name}>{column.label}</span>
             ) : (
               <button
                 type="button"
@@ -688,13 +691,18 @@ function ColumnMenu<Row>({ layout, orders, defaultOrder, onOrders }: ColumnMenuP
   const cancelButton = useRef<HTMLButtonElement>(null);
   const wasAsking = useRef(false);
 
-  // The layout the table is in, if it is in one: its columns, their widths and its sort keys.
+  // The layout the table is in, if it is in one: its columns, their widths and its sort keys. A layout's keys by a
+  // hidden ability are left out, as the list leaves them.
+  const hidden = useHidden();
   const keys = orders.length > 0 ? orders : [defaultOrder];
-  const choices = [layout.own, ...layout.ready, ...layout.saved];
+  const choices = [layout.own, ...layout.ready, ...layout.saved].map((choice) => ({
+    ...choice,
+    orders: choice.orders.filter((key) => !hiddenSort(key.by, hidden)),
+  }));
   const isCurrent = (choice: LayoutChoice) =>
     layout.showing(choice) && sameKeys(choice.orders.length > 0 ? choice.orders : [defaultOrder], keys);
   const current = choices.find((choice) => choice.value === chosen && isCurrent(choice)) ?? choices.find(isCurrent);
-  const currentSaved = layout.saved.find((choice) => choice === current);
+  const currentSaved = layout.saved.find((choice) => choice.value === current?.value);
   const typing = asked !== null && asked.stage !== "replace";
   const replacing = asked?.stage === "replace";
 
@@ -903,7 +911,12 @@ function ColumnMenu<Row>({ layout, orders, defaultOrder, onOrders }: ColumnMenuP
 
   const options = (group: readonly LayoutChoice[]) =>
     group.map((choice) => (
-      <option key={choice.value} value={choice.value}>
+      // The wonderkids' layout is one of potential ability.
+      <option
+        key={choice.value}
+        value={choice.value}
+        disabled={choice.value === "ready:wonderkids" && hidden.potential}
+      >
         {choice.name}
       </option>
     ));
@@ -1230,7 +1243,7 @@ export const PLAYER_COLUMNS: readonly ListColumn<PlayerSummary>[] = [
       className: "col-ca",
       cell: (p) => (
         <td className="num col-ca">
-          <Ability value={p.currentAbility} />
+          <Ability kind="current" value={p.currentAbility} />
         </td>
       ),
     },
@@ -1250,7 +1263,7 @@ export const PLAYER_COLUMNS: readonly ListColumn<PlayerSummary>[] = [
       className: "col-pa",
       cell: (p) => (
         <td className="num col-pa">
-          <Ability value={p.potentialAbility} />
+          <Ability kind="potential" value={p.potentialAbility} />
         </td>
       ),
     },
@@ -1553,7 +1566,7 @@ export const STAFF_COLUMNS: readonly ListColumn<StaffSummary>[] = [
       className: "col-ca",
       cell: (s) => (
         <td className="num col-ca">
-          <Ability value={s.currentAbility} />
+          <Ability kind="current" value={s.currentAbility} />
         </td>
       ),
     },
@@ -1573,7 +1586,7 @@ export const STAFF_COLUMNS: readonly ListColumn<StaffSummary>[] = [
       className: "col-pa",
       cell: (s) => (
         <td className="num col-pa">
-          <Ability value={s.potentialAbility} />
+          <Ability kind="potential" value={s.potentialAbility} />
         </td>
       ),
     },

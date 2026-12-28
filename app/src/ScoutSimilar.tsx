@@ -3,8 +3,10 @@
 // any list of the tab (the ≈ action, "Find a replacement").
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useHidden } from "./appearance";
 import { Ability } from "./Ability";
 import { call } from "./api";
+import { searchOrder } from "./appearance";
 import { toPounds } from "./currency";
 import { currencySymbol, describeError, formatMoney, formatNumber } from "./format";
 import { InfoTip } from "./InfoTip";
@@ -140,7 +142,8 @@ export function ScoutSimilar({
   // An answer about another player than the one asked for now is not shown.
   const current = result !== null && result.player.uid === brief.uid ? result : null;
   const items = current?.items ?? [];
-  const rows = useMemo(() => sortFound(items, order), [items, order]);
+  const spoilers = useHidden();
+  const rows = useMemo(() => sortFound(items, order, spoilers), [items, order, spoilers]);
   const more = current !== null && items.length >= limit && limit < MOST && current.candidates > limit;
 
   return (
@@ -314,13 +317,13 @@ function ReferenceCard({ similar, onOpen }: { similar: Similar; onOpen: (player:
         <div>
           <dt>{scoutingText.columns.ca}</dt>
           <dd>
-            <Ability value={player.currentAbility} />
+            <Ability kind="current" value={player.currentAbility} />
           </dd>
         </div>
         <div>
           <dt>{scoutingText.columns.pa}</dt>
           <dd>
-            <Ability value={player.potentialAbility} />
+            <Ability kind="potential" value={player.potentialAbility} />
           </dd>
         </div>
         <div>
@@ -355,7 +358,7 @@ function PlayerPicker({
     }
     const mine = ++seq.current;
     const timer = window.setTimeout(() => {
-      call<PlayerPage>("search_players", { query: typed, limit: MATCHES }).then(
+      call<PlayerPage>("search_players", { query: typed, limit: MATCHES, ...searchOrder() }).then(
         (page) => {
           if (mine === seq.current) {
             setMatches(page.rows);

@@ -5,6 +5,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { call } from "./api";
+import { searchOrder } from "./appearance";
 import { clubsByUid, playersByUid, staffByUid } from "./editing";
 import { describeError, fold } from "./format";
 import { keptOf, recentMixed, useKept } from "./kept";
@@ -323,8 +324,8 @@ export function CommandPalette({ commands, connected, onRun, onOpen, onShowAll, 
     const timer = setTimeout(async () => {
       const ask = { query: term, limit: RESULT_LIMIT };
       const [players, staff, clubs] = await Promise.allSettled([
-        call<PlayerPage>("search_players", ask),
-        call<StaffPage>("search_staff", ask),
+        call<PlayerPage>("search_players", { ...ask, ...searchOrder() }),
+        call<StaffPage>("search_staff", { ...ask, ...searchOrder() }),
         call<ClubPage>("search_clubs", ask),
       ]);
       if (cancelled) {

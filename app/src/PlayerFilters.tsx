@@ -1,4 +1,5 @@
 import { useId, useState, type ReactNode } from "react";
+import { useHidden } from "./appearance";
 import { AttributeFilters, PLAYER_ATTRIBUTES } from "./AttributeFilters";
 import { toPounds } from "./currency";
 import {
@@ -209,6 +210,7 @@ export function PlayerFilterBar({
   ownsClubs,
   actions,
 }: PlayerFilterBarProps) {
+  const hidden = useHidden();
   const set = <K extends keyof PlayerFilterFields>(key: K, value: PlayerFilterFields[K]) =>
     onChange({ ...fields, [key]: value });
   const input = <K extends keyof PlayerFilterFields>(key: K) => ({
@@ -442,18 +444,22 @@ export function PlayerFilterBar({
           </select>
         </label>
         <AgeInputs min={input("minAge")} max={input("maxAge")} />
-        <AbilityRangeInputs
-          label={text.currentAbility}
-          title={text.currentAbilityTitle}
-          min={input("minCurrentAbility")}
-          max={input("maxCurrentAbility")}
-        />
-        <AbilityRangeInputs
-          label={text.potentialAbility}
-          title={text.potentialAbilityTitle}
-          min={input("minPotentialAbility")}
-          max={input("maxPotentialAbility")}
-        />
+        {!hidden.current && (
+          <AbilityRangeInputs
+            label={text.currentAbility}
+            title={text.currentAbilityTitle}
+            min={input("minCurrentAbility")}
+            max={input("maxCurrentAbility")}
+          />
+        )}
+        {!hidden.potential && (
+          <AbilityRangeInputs
+            label={text.potentialAbility}
+            title={text.potentialAbilityTitle}
+            min={input("minPotentialAbility")}
+            max={input("maxPotentialAbility")}
+          />
+        )}
         <NationInput
           {...input("nation")}
           secondary={fields.nationSecondary}

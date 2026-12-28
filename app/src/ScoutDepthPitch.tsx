@@ -2,6 +2,8 @@
 // play there. A line picked on the pitch shows in full beside it, with a way to ask for advice there.
 
 import { type CSSProperties, useState } from "react";
+import { Concealed } from "./Ability";
+import { HIDDEN_MARK, useHidden } from "./appearance";
 import { formatNumber } from "./format";
 import { positionLabel, scoutingText as text } from "./labels";
 import { depthLineName, familiarity, PlayerName, StatusDot } from "./ScoutParts";
@@ -39,6 +41,7 @@ export function ScoutDepthPitch({
   onOpen: (player: PlayerSummary) => void;
   onAdvice: (position: string) => void;
 }) {
+  const hidden = useHidden();
   const placed = report.lines.filter((line) => PLACES[line.key] !== undefined);
   const [picked, setPicked] = useState<string>(() => (placed.find(needsLook) ?? placed[placed.length - 1])?.key ?? "");
   const line = placed.find((l) => l.key === picked) ?? placed[0];
@@ -83,7 +86,10 @@ export function ScoutDepthPitch({
                   l.players.slice(0, NAMED).map((d) => (
                     <span key={d.player.uid} className="scout-spot-player">
                       <span className="scout-spot-player-name">{d.player.name}</span>
-                      <span className="scout-spot-ability">{d.player.currentAbility}</span>
+                      <span className="scout-spot-ability">
+                        {/* In a button, which cannot hold the one that reveals: the line's list below does. */}
+                        {hidden.current ? HIDDEN_MARK : d.player.currentAbility}
+                      </span>
                     </span>
                   ))
                 )}
@@ -142,7 +148,7 @@ function LineDetail({
               <PlayerName player={d.player} onOpen={onOpen} />
               <span className="num muted">{d.player.age ?? text.none}</span>
               <span className="num scout-detail-ability" title={text.depth.ability}>
-                {d.player.currentAbility}
+                <Concealed kind="current">{d.player.currentAbility}</Concealed>
               </span>
               <span className="muted scout-detail-rating">
                 {familiarity(d.rating)}
@@ -170,7 +176,9 @@ function LineDetail({
               >
                 {d.player.name}
               </button>{" "}
-              <span className="muted">{formatNumber(d.player.currentAbility)}</span>
+              <span className="muted">
+                <Concealed kind="current">{formatNumber(d.player.currentAbility)}</Concealed>
+              </span>
             </span>
           ))}
         </p>

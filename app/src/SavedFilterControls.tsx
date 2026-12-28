@@ -3,6 +3,7 @@
 // has ready-made filters (see `ReadyFilter`) the select offers those first, and is there before anything is saved.
 
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useHidden } from "./appearance";
 import { playerListText } from "./labels";
 import {
   cleanName,
@@ -51,6 +52,7 @@ export function SavedFilterControls<Fields extends object, Order extends ColumnO
 }: SavedFilterControlsProps<Fields, Order>) {
   const { saved, has, save, remove } = useSavedFilters(kind);
   const ready = kind.ready;
+  const hidden = useHidden();
   // The entry of the select (its value) that was applied or saved last. It is the one in effect for as long as the bar
   // and the sort are as it has them: the select shows it, and Delete is for it when it is a saved one.
   const [chosen, setChosen] = useState<string | null>(null);
@@ -230,7 +232,12 @@ export function SavedFilterControls<Fields extends object, Order extends ColumnO
               <>
                 <optgroup label={text.readyGroup}>
                   {ready.map((entry) => (
-                    <option key={entry.key} value={readyValue(entry.key)}>
+                    // The wonderkids' filter is one by potential ability.
+                    <option
+                      key={entry.key}
+                      value={readyValue(entry.key)}
+                      disabled={entry.key === "wonderkids" && hidden.potential}
+                    >
                       {entry.name}
                     </option>
                   ))}

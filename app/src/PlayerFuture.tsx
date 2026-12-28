@@ -4,6 +4,8 @@
 // said to be: the game decides as it goes.
 
 import { Fragment, useEffect, useMemo, useState } from "react";
+import { useHidden } from "./appearance";
+import { HiddenNote } from "./HiddenNote";
 import { describeError, formatMoney, formatPercent } from "./format";
 import { ATTRIBUTE_LABELS, profileText, progressText, scoutingText, traitLabel } from "./labels";
 import { OutlookChart, scaleOf } from "./OutlookChart";
@@ -57,9 +59,14 @@ export function PlayerFuture({ uid, name, goalkeeper, reread }: PlayerFutureProp
     };
   }, [uid, reread]);
 
+  const hidden = useHidden();
   const year = future?.years.find((one) => one.years === years) ?? future?.years[future.years.length - 1];
   const at = useMemo(() => new Map(future?.keys.map((key, i) => [key, i]) ?? []), [future]);
 
+  // All of it is about how near he may come to his potential.
+  if (hidden.potential) {
+    return <HiddenNote />;
+  }
   if (error !== null) {
     return (
       <div className="banner" role="alert">
@@ -96,7 +103,7 @@ export function PlayerFuture({ uid, name, goalkeeper, reread }: PlayerFutureProp
     ...group,
     keys: group.keys.filter((key) => at.has(key) && (all || changes(key))),
   }));
-  const hidden = groups.every((group) => group.keys.length === 0);
+  const none = groups.every((group) => group.keys.length === 0);
 
   return (
     <div className="future">
@@ -205,7 +212,7 @@ export function PlayerFuture({ uid, name, goalkeeper, reread }: PlayerFutureProp
               ),
           )}
         </table>
-        {hidden && !all && <p className="muted">{text.noChanges}</p>}
+        {none && !all && <p className="muted">{text.noChanges}</p>}
         <label className="scout-check">
           <input type="checkbox" checked={all} onChange={(event) => setAll(event.currentTarget.checked)} />
           {text.allAttributes}

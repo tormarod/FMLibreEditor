@@ -1,6 +1,8 @@
 // "Squad depth": the ten lines of the senior squad, on a pitch or as one table (goalkeepers first): how each stands
 // against what a squad usually carries, its players best first, who else can play there, and a way to ask for advice.
 
+import { Concealed } from "./Ability";
+import { HIDDEN_MARK, useHidden } from "./appearance";
 import { formatNumber } from "./format";
 import { scoutingText as text } from "./labels";
 import { needsLook, ScoutDepthPitch } from "./ScoutDepthPitch";
@@ -34,6 +36,7 @@ export function ScoutDepth({
   /** Asks the Transfer advice section for a position. */
   onAdvice: (position: string) => void;
 }) {
+  const hidden = useHidden();
   const byKey = new Map(report.lines.map((line) => [line.key, line]));
   const lines = [
     ...ORDER.flatMap((key) => byKey.get(key) ?? []),
@@ -45,7 +48,7 @@ export function ScoutDepth({
     <div className="scout-depth">
       <div className="scout-depth-head">
         <p className="scout-depth-summary muted">
-          {text.depth.summary(report.size, age, formatNumber(Math.round(report.level)))}
+          {text.depth.summary(report.size, age, hidden.current ? HIDDEN_MARK : formatNumber(Math.round(report.level)))}
         </p>
         <div className="scout-segmented" role="group" aria-label={text.depth.views.label}>
           {DEPTH_VIEWS.map((option) => (
@@ -198,7 +201,7 @@ function LineRow({
                     {d.player.name}
                   </button>{" "}
                   <span className="scout-depth-ability" title={text.depth.ability}>
-                    {d.player.currentAbility}
+                    <Concealed kind="current">{d.player.currentAbility}</Concealed>
                   </span>
                   {d.onLoan && <span className="tag loan">{text.loan}</span>}
                   {i < named.length - 1 && <span className="muted">,</span>}

@@ -3,6 +3,8 @@
 // younger with a great potential it has now, and the best of them. A row's count looks for them among the wonderkids.
 
 import { useEffect, useRef, useState } from "react";
+import { useHidden } from "./appearance";
+import { HiddenNote } from "./HiddenNote";
 import { describeError, formatNumber } from "./format";
 import { InfoTip } from "./InfoTip";
 import { CLUB_FACILITY_LABELS, fieldLabel, scoutingText } from "./labels";
@@ -41,6 +43,7 @@ export function ScoutQuality({
   onFind,
   onOpenPlayer,
 }: ScoutQualityProps) {
+  const spoilers = useHidden();
   const [quality, setQuality] = useState<YouthQuality | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [shown, setShown] = useState(PAGE);
@@ -72,6 +75,14 @@ export function ScoutQuality({
   }, [version, club, hidden]);
 
   const rows = quality === null ? [] : quality[view];
+  // All of it is about the youngsters with a great potential.
+  if (spoilers.potential) {
+    return (
+      <div className="scout-quality" hidden={hidden}>
+        <HiddenNote />
+      </div>
+    );
+  }
   return (
     <div className="scout-quality" hidden={hidden}>
       <div className="scout-toolbar">

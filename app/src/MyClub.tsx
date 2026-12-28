@@ -8,6 +8,7 @@
 // remembers.
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useHidden, type Hidden } from "./appearance";
 import { call } from "./api";
 import { updateClubAccent } from "./appearance";
 import { ClubSearch } from "./ClubSearch";
@@ -475,19 +476,22 @@ function CardDate({ date }: { date: FmDate | null }) {
 /**
  * The cards about the shown team's players that `shown` names, in its order. The one about contracts needs the game's
  * date, and is left out without it. The one about development says who rose and who fell since `month`, what each was
- * about a month ago where the records say.
+ * about a month ago where the records say. A card about a hidden ability is left out: who has room to grow, or who
+ * rose and fell. Where the current ability is hidden, the other cards name their players in the order of their names.
  */
 function cardsOf(
   team: ClubTeam,
   gameDate: FmDate | null,
   month: ReadonlyMap<number, EarlierAbility>,
   shown: readonly HomeCard[],
+  hidden: Hidden,
 ): Card[] {
   const players = team.players;
   const pick = (wanted: (player: SquadPlayer) => boolean, order: (a: SquadPlayer, b: SquadPlayer) => number) =>
     players.filter(wanted).sort(order);
   const several = (count: number) => (count > 1 ? `×${count}` : null);
-  const best = (a: SquadPlayer, b: SquadPlayer) => b.currentAbility - a.currentAbility;
+  const best = (a: SquadPlayer, b: SquadPlayer) =>
+    hidden.current ? a.name.localeCompare(b.name) : b.currentAbility - a.currentAbility;
   // Those whose value the game has and is below `limit`, the lowest first.
   const low = (value: (player: SquadPlayer) => number | null, limit: number) =>
     pick(
@@ -539,6 +543,9 @@ function cardsOf(
         };
       }
       case "development": {
+        if (hidden.current) {
+          return null;
+        }
         // How far each moved since about a month ago; nothing for one the records do not hold then.
         const gain = (player: SquadPlayer) =>
           player.currentAbility - (month.get(player.uid)?.currentAbility ?? player.currentAbility);
@@ -588,6 +595,9 @@ function cardsOf(
           value: (player) => several(player.concernedTeammates),
         };
       case "growth": {
+        if (hidden.potential) {
+          return null;
+        }
         const room = (player: SquadPlayer) => player.potentialAbility - player.currentAbility;
         return {
           hint: text.cards.growthHint(GROWTH_ROOM),
@@ -689,7 +699,8 @@ function Attention({ team, version, gameDate, onOpen, listed, onList }: Attentio
     version,
     DEVELOPMENT_DAYS,
   );
-  const cards = cardsOf(team, gameDate, month, shown);
+  const hidden = useHidden();
+  const cards = cardsOf(team, gameDate, month, shown, hidden);
   // The card whose players the table lists, as read now: once it has nobody left it lists everyone again, and while
   // it has players the table lists those it has now.
   const listedCard = listed ? cards.find((card) => card.title === listed.title) : undefined;

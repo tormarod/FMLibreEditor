@@ -18,6 +18,7 @@ import {
   type RefObject,
 } from "react";
 import { Ability } from "./Ability";
+import { hiddenSort, useHidden, type Hidden } from "./appearance";
 import { BatchTraitsDialog } from "./BatchTraitsDialog";
 import { CellEditBar, useCellEditing, type CellColumn, type CellEditing } from "./CellEditing";
 import { DestroyDialog } from "./DestroyDialog";
@@ -138,12 +139,13 @@ const POSITION_ORDER: readonly string[] = [
 const collator = new Intl.Collator(intlLocale);
 
 /** An ability, as its column shows it. */
-const ability = (value: number) => <Ability value={value} />;
+const current = (value: number) => <Ability kind="current" value={value} />;
+const potential = (value: number) => <Ability kind="potential" value={value} />;
 
 /** The columns whose values are edited in their cells, in the order of the table. */
 const VALUE_COLUMNS = {
-  currentAbility: { id: "currentAbility", field: "current_ability", written: ability },
-  potentialAbility: { id: "potentialAbility", field: "potential_ability", written: ability },
+  currentAbility: { id: "currentAbility", field: "current_ability", written: current },
+  potentialAbility: { id: "potentialAbility", field: "potential_ability", written: potential },
   condition: { id: "condition", field: "condition" },
   matchSharpness: { id: "matchSharpness", field: "match_sharpness" },
   jadedness: { id: "jadedness", field: "jadedness" },
@@ -182,8 +184,11 @@ function sortValue(player: SquadPlayer, by: SquadSort): string | number | null {
   }
 }
 
-/** The players in the order `order` asks for; equals keep the best players first, then the names in order. */
-function sorted(players: readonly SquadPlayer[], { by, ascending }: SquadOrder): SquadPlayer[] {
+/**
+ * The players in the order `order` asks for; equals keep the best players first, then the names in order. While the
+ * current ability is hidden, equals are by name alone.
+ */
+function sorted(players: readonly SquadPlayer[], { by, ascending }: SquadOrder, hidden: Hidden): SquadPlayer[] {
   return [...players].sort((a, b) => {
     const x = sortValue(a, by);
     const y = sortValue(b, by);
@@ -196,7 +201,7 @@ function sorted(players: readonly SquadPlayer[], { by, ascending }: SquadOrder):
       const order = typeof x === "string" ? collator.compare(x, String(y)) : x - Number(y);
       return ascending ? order : -order;
     }
-    return b.currentAbility - a.currentAbility || collator.compare(a.name, b.name);
+    return (hidden.current ? 0 : b.currentAbility - a.currentAbility) || collator.compare(a.name, b.name);
   });
 }
 
@@ -333,7 +338,15 @@ export function SquadTab(props: SquadTabProps) {
   const [teamSlot, setTeamSlot] = useState(0);
   const [extraSelected, setExtraSelected] = useState(false);
   const showingExtra = extraView !== undefined && extraSelected;
-  const [order, setOrder] = useState(DEFAULT_ORDER);
+  const [picked, setOrder] = useState(DEFAULT_ORDER);
+  // A sort by a hidden ability is left aside: the table is then in its own order, or by position where that is hidden
+  // too.
+  const hidden = useHidden();
+  const order: SquadOrder = !hiddenSort(picked.by, hidden)
+    ? picked
+    : hiddenSort(DEFAULT_ORDER.by, hidden)
+      ? { by: "position", ascending: true }
+      : DEFAULT_ORDER;
   // The players the table lists alone, picked over it, with the team they were picked in.
   const [listing, setListing] = useState<{ team: string; list: ListedPlayers } | null>(null);
   // Whether a write is under way, or done and waiting for the squad to be read again.
@@ -376,9 +389,9 @@ export function SquadTab(props: SquadTabProps) {
   // Another team ends what was listed.
   const listed = listing !== null && listing.team === teamKey ? listing.list : null;
   const players = useMemo(() => {
-    const all = team ? sorted(team.players, order) : [];
+    const all = team ? sorted(team.players, order, hidden) : [];
     return listed ? all.filter((player) => listed.uids.includes(player.uid)) : all;
-  }, [team, order, listed]);
+  }, [team, order.by, order.ascending, hidden, listed]);
   // What each of them was at the record the app compares with, where it keeps records of the career.
   const earlier = useEarlierAbilities(team?.players.map((player) => player.uid) ?? [], version);
   const shownResult =
@@ -610,16 +623,19 @@ export function SquadTab(props: SquadTabProps) {
 
   const sortBy = (by: SquadSort) =>
     setOrder({ by, ascending: order.by === by ? !order.ascending : FIRST_ASCENDING.has(by) });
-  const sortHeader = (by: SquadSort, className?: string) => (
-    <SortHeader
-      by={by}
-      order={order}
-      onSort={sortBy}
-      label={text.columns[by]}
-      title={text.sortBy(text.sortNames[by])}
-      className={className}
-    />
-  );
+  const sortHeader = (by: SquadSort, className?: string) =>
+    hiddenSort(by, hidden) ? (
+      <th className={className}>{text.columns[by]}</th>
+    ) : (
+      <SortHeader
+        by={by}
+        order={order}
+        onSort={sortBy}
+        label={text.columns[by]}
+        title={text.sortBy(text.sortNames[by])}
+        className={className}
+      />
+    );
 
   return (
     <div
@@ -1480,10 +1496,10 @@ function SquadRow({ player, index, role, editable, busy, cells, onAction, onOpen
         "currentAbility",
         <>
           <AbilityChange now={player.currentAbility} earlier={earlier} />
-          {ability(player.currentAbility)}
+          {current(player.currentAbility)}
         </>,
       )}
-      {valueCell("potentialAbility", ability(player.potentialAbility))}
+      {valueCell("potentialAbility", potential(player.potentialAbility))}
       {valueCell("condition", percentText(player.condition))}
       {valueCell("matchSharpness", percentText(player.matchSharpness))}
       {valueCell("jadedness", formatNumber(player.jadedness))}

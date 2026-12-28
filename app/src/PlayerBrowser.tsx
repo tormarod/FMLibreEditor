@@ -1,4 +1,5 @@
 import { memo, useMemo, useState } from "react";
+import { hiddenSort, useHidden } from "./appearance";
 import {
   nextSortKeys,
   PLAYER_COLUMNS,
@@ -29,6 +30,9 @@ const text = playerListText;
 
 /** What the list is in until a column head is clicked: the best players first. */
 const DEFAULT_ORDER: PlayerOrder = { by: "currentAbility", ascending: false };
+
+/** The order instead of it while the current ability is hidden. */
+const BY_NAME: PlayerOrder = { by: "name", ascending: true };
 
 /** The columns whose first click sorts from A to Z or from the earliest date; the numbers start with the highest. */
 const FIRST_ASCENDING: ReadonlySet<string> = new Set(["name", "nation", "club", "contractExpires", "fullName"]);
@@ -78,9 +82,9 @@ function PlayerBrowserView({
   const [fields, setFields] = useState<PlayerFilterFields>(() => restored("playerFields", readFields));
   // The sort keys, none until a head is clicked: no order is asked for, and the search answers with the best current
   // ability first.
-  const [orders, setOrders] = useState<PlayerOrder[]>(() => restored("playerOrders", readOrders));
+  const [picked, setOrders] = useState<PlayerOrder[]>(() => restored("playerOrders", readOrders));
   useSnapshot("playerFields", () => ({ ...fields, wagePeriod }));
-  useSnapshot("playerOrders", () => orders);
+  useSnapshot("playerOrders", () => picked);
 
   // The career's favourites and the profiles it opened last: the list asks again when they change while Show keeps to
   // one of them.
@@ -97,14 +101,21 @@ function PlayerBrowserView({
     kept,
   );
   const filterCount = countFilters(filter);
+  // A sort by a hidden ability is left aside; where the list's own order is by one, the names take its place.
+  const hidden = useHidden();
+  const orders = picked.filter((key) => !hiddenSort(key.by, hidden));
+  const defaultOrder = hiddenSort(DEFAULT_ORDER.by, hidden) ? BY_NAME : DEFAULT_ORDER;
   // The first key is what the line beside the search box names, and what a saved filter keeps.
-  const order = orders[0] ?? null;
+  const order = orders[0] ?? (defaultOrder === BY_NAME ? BY_NAME : null);
   const sortBy = (by: string, add: boolean) => {
-    const keys = orders.length > 0 ? orders : [DEFAULT_ORDER];
+    const keys = orders.length > 0 ? orders : [defaultOrder];
     setOrders(nextSortKeys(keys, by as PlayerOrder["by"], add, FIRST_ASCENDING.has(by)));
   };
   const layout = useTableLayout(LAYOUT_KEY, PLAYER_COLUMNS, PLAYER_DEFAULT_COLUMNS, LAYOUTS);
-  const asked = { filter, orders: orders.length > 0 ? orders : undefined };
+  const sorts = orders.length > 0 ? orders : undefined;
+  const asked = { filter, orders: sorts ?? (defaultOrder === BY_NAME ? [BY_NAME] : undefined) };
+  // What is exported is as ever, hidden abilities and all.
+  const exported = { filter, orders: sorts };
   // The players picked that go to one club, while the dialog that moves them is up.
   const [moved, setMoved] = useState<{ uid: number; name: string }[] | null>(null);
   // Rows picked several at a time, and the menu of a row, which adds to the comparison too.
@@ -144,7 +155,7 @@ function PlayerBrowserView({
               <SavedFilterControls
                 kind={PLAYER_FILTERS}
                 fields={fields}
-                order={order}
+                order={orders[0] ?? null}
                 filtered={filterCount > 0}
                 onApply={(savedFields, savedOrder) => {
                   setFields(savedFields);
@@ -156,7 +167,7 @@ function PlayerBrowserView({
         }
         toolbarActions={(list) => (
           <>
-            <ExportButton entity="player" list={list} args={asked} />
+            <ExportButton entity="player" list={list} args={exported} />
             <MassEditButton entity="player" filters={{ playerFilter: filter }} list={list} />
           </>
         )}
@@ -166,7 +177,7 @@ function PlayerBrowserView({
         columns={{
           layout,
           orders,
-          defaultOrder: DEFAULT_ORDER,
+          defaultOrder,
           onSort: sortBy,
           onOrders: (keys) => setOrders(keys as PlayerOrder[]),
         }}

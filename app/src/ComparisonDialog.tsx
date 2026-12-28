@@ -430,9 +430,9 @@ function ColumnHead({ column }: { column: Column }) {
             <div className="compare-age">{details.age === null ? profileText.none : profileText.age(details.age)}</div>
             <div className="compare-abilities">
               <abbr title={profileText.currentAbility}>{profileText.currentAbilityShort}</abbr>
-              <Ability value={details.currentAbility} />
+              <Ability kind="current" value={details.currentAbility} />
               <abbr title={profileText.potentialAbility}>{profileText.potentialAbilityShort}</abbr>
-              <Ability value={details.potentialAbility} />
+              <Ability kind="potential" value={details.potentialAbility} />
             </div>
           </>
         ) : (

@@ -2,6 +2,7 @@
 // it was opened from. What would be written is listed before anything is, as one batch that Undo takes back.
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { HIDDEN_MARK, hiddenNow } from "./appearance";
 import { abilityAfter, abilityRows, CLONE_GROUPS, clonePlan, isMixed, type CloneGroup, type CloneRow } from "./cloning";
 import { readValues, shownValue } from "./editing";
 import { fieldTable } from "./fieldTables";
@@ -291,7 +292,11 @@ export function CloneDialog({ player, onClose }: CloneDialogProps) {
         {offered && (
           <label className="clone-fit" data-tip={text.fitNote}>
             <input type="checkbox" checked={fit} onChange={(e) => setFit(e.currentTarget.checked)} />
-            <span>{text.fit(offered.suggested)}</span>
+            <span>
+                {hiddenNow().current
+                  ? text.fit(offered.suggested).replace(String(offered.suggested), HIDDEN_MARK)
+                  : text.fit(offered.suggested)}
+              </span>
           </label>
         )}
         {after?.over && <p className="note">{text.over}</p>}

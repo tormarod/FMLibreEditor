@@ -344,9 +344,9 @@ function Head({ kid: { player, position } }: { kid: Wonderkid }) {
         </div>
         <div className="compare-abilities">
           <abbr title={scoutingText.sortNames.ca}>{scoutingText.columns.ca}</abbr>
-          <Ability value={player.currentAbility} />
+          <Ability kind="current" value={player.currentAbility} />
           <abbr title={scoutingText.sortNames.pa}>{scoutingText.columns.pa}</abbr>
-          <Ability value={player.potentialAbility} />
+          <Ability kind="potential" value={player.potentialAbility} />
         </div>
       </div>
     </th>

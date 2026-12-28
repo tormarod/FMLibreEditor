@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { Ability } from "./Ability";
 import { call } from "./api";
+import { searchOrder } from "./appearance";
 import { ComparisonDialog } from "./ComparisonDialog";
 import { describeError } from "./format";
 import { comparisonText as text, moveText, playerListText, profileText } from "./labels";
@@ -164,6 +165,7 @@ function ComparePicker({ comparison, subject, position, onCompare, onClose }: Co
           limit: RESULT_LIMIT + MAX_COMPARED,
           filter: offer && position ? { position } : undefined,
           kindOf: offer ? subject.uid : undefined,
+          ...searchOrder(),
         };
         call<PlayerPage>("search_players", ask).then(
           (page) => answer({ query, rows: page.rows, more: page.total - page.rows.length }),
@@ -335,9 +337,9 @@ function ComparePicker({ comparison, subject, position, onCompare, onClose }: Co
                   <PlayerLine player={row} />
                   <span className="move-abilities">
                     <abbr title={profileText.currentAbility}>{profileText.currentAbilityShort}</abbr>
-                    <Ability value={row.currentAbility} />
+                    <Ability kind="current" value={row.currentAbility} />
                     <abbr title={profileText.potentialAbility}>{profileText.potentialAbilityShort}</abbr>
-                    <Ability value={row.potentialAbility} />
+                    <Ability kind="potential" value={row.potentialAbility} />
                   </span>
                 </li>
               ))}

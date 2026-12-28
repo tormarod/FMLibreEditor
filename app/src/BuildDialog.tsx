@@ -3,6 +3,7 @@
 // batch that Undo takes back.
 
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { HIDDEN_MARK, useHidden } from "./appearance";
 import { useAppearance } from "./appearance";
 import { buildPlayer, PLAYER_TYPES, tellingAttributes, type BuildRequest, type PlayerType } from "./builder";
 import {
@@ -115,6 +116,8 @@ export function BuildDialog({ player, onClose }: BuildDialogProps) {
   const [ageText, setAge] = useState(start.age === null ? "" : String(start.age));
   const [position, setPosition] = useState<string>(start.position);
   const [role, setRole] = useState("");
+  // A hidden ability shows in its input only while the input has the focus.
+  const hidden = useHidden();
   const [abilityText, setAbility] = useState(String(start.ability));
   const [potentialText, setPotential] = useState(String(start.potential));
   const [type, setType] = useState<PlayerType>("balanced");
@@ -385,6 +388,7 @@ export function BuildDialog({ player, onClose }: BuildDialogProps) {
             <input
               type="number"
               name="ability"
+              className={hidden.current ? "concealed-input" : undefined}
               min={1}
               max={200}
               value={abilityText}
@@ -398,6 +402,7 @@ export function BuildDialog({ player, onClose }: BuildDialogProps) {
             <input
               type="number"
               name="potential"
+              className={hidden.potential ? "concealed-input" : undefined}
               min={ability ?? 1}
               max={200}
               value={potentialText}
@@ -481,7 +486,11 @@ export function BuildDialog({ player, onClose }: BuildDialogProps) {
         <>
           <div className="build-fits">
             <p role="status">
-              {text.fits(Math.round(built.fitted), profileText.currentAbilityShort, formatNumber(shape?.players ?? 0))}
+              {hidden.current
+                ? text
+                    .fits(Math.round(built.fitted), profileText.currentAbilityShort, formatNumber(shape?.players ?? 0))
+                    .replace(String(Math.round(built.fitted)), HIDDEN_MARK)
+                : text.fits(Math.round(built.fitted), profileText.currentAbilityShort, formatNumber(shape?.players ?? 0))}
             </p>
             <button type="button" className="build-again" disabled={locked} onClick={() => setSeed(seed + 1)}>
               {text.another}
