@@ -4,6 +4,8 @@
 //! Pass) and to map where the game keeps its data. Only `set` writes to the game, one
 //! field at a time, through the same checks as the app.
 
+mod memory;
+
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -206,6 +208,24 @@ enum Command {
     /// the end of one: damage there stops the game only later, wherever it next takes or lets go of the block. What runs
     /// past a small block it does not see (see docs/recon/fm27-transfers.md).
     HeapCheck,
+    /// How much memory the game has, and how much of it it never touched. Only reads memory
+    Memory {
+        /// Then go over all of the game's data once, as the editor does when it connects, and show what that added.
+        #[arg(long)]
+        pass: bool,
+        /// Then read also the pages the system says the game never touched, and check that they hold nothing. The game
+        /// keeps those pages in memory until it is closed.
+        #[arg(long)]
+        check: bool,
+        /// Instead, try it on memory of the probe's own, without the game.
+        #[arg(long, conflicts_with_all = ["pass", "check"])]
+        own: bool,
+        /// With --own: fill up to this many MB of memory, until macOS compresses some of it, to see what it says of
+        /// compressed pages. Slows the Mac down meanwhile: close what you are working on first.
+        #[cfg(target_os = "macos")]
+        #[arg(long, value_name = "MB", requires = "own")]
+        fill: Option<u64>,
+    },
     /// Print the report the app's Copy diagnostics copies for a bug report: the game and its build, where its data was
     /// found, and what the checks found. It holds no names or paths.
     Diagnostics,
@@ -1734,6 +1754,14 @@ fn run(cli: Cli) -> Result<()> {
     if let Some(Command::Bridge { action }) = cli.command {
         return bridge(action);
     }
+    #[cfg(target_os = "macos")]
+    if let Some(Command::Memory { own: true, fill, .. }) = cli.command {
+        return memory::own(fill);
+    }
+    #[cfg(windows)]
+    if let Some(Command::Memory { own: true, .. }) = cli.command {
+        return memory::own(None);
+    }
     let elevated = is_current_process_elevated();
     let writes = matches!(
         cli.command,
@@ -1810,6 +1838,7 @@ fn run(cli: Cli) -> Result<()> {
             let (game, modules) = inspect(&process)?;
             info(&process, &game, &modules, elevated, json)
         }
+        Command::Memory { pass, check, .. } => memory::game(&process, pass, check),
         Command::Health => health(&connect(process, ArraySource::ProfileFirst)?),
         Command::HeapCheck => {
             let started = Instant::now();

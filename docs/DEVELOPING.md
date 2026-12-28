@@ -74,7 +74,9 @@ Where nothing the editor reads leads to an object, as for the game's matches or 
 the memory the game has taken and finds the object by its class (`rtti::scan_heap`). Windows gives a process memory for
 a page it took only once the page is touched, and the editor reading it counts: the first such pass took the game from
 2.4 GB in memory to 3.4 GB. So the pass leaves out the pages never touched, which hold nothing
-(`fmlibre_mem::touched`).
+(`fmlibre_mem::touched`). On macOS it still reads them all, unless `FMLIBRE_LEAVE_UNTOUCHED=1` is set: how macOS tells
+such pages is known from its source only, and has yet to be measured on a Mac. `fmlibre-probe memory` measures it;
+[recon/untouched-pages.md](recon/untouched-pages.md) has the steps, for Windows too.
 
 ### When the game loads a save
 
@@ -552,6 +554,8 @@ Start FM27, load a save, then run:
 fmlibre-probe info                                   # process, storefront, modules, game_plugin.dll layout
 fmlibre-probe calibrate                              # identify the build; locate players, staff, clubs, the date, the saves loaded
 fmlibre-probe health                                 # the checks the editor makes before it writes, and what each found
+fmlibre-probe memory --pass                          # the game's memory, and what one pass over all of it adds; no writes
+fmlibre-probe memory --own                           # what the system says of untouched pages, on the probe's own; no game
 fmlibre-probe diagnostics                            # what the app's Copy diagnostics copies: no names or paths
 fmlibre-probe profile                                # a build profile for this build, looked for as for a new build
 fmlibre-probe save-file                              # the name of the loaded save, and the file it is in

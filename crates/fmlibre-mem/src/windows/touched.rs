@@ -6,10 +6,14 @@ use windows_sys::Win32::Foundation::HANDLE;
 use windows_sys::Win32::System::Memory::{
     MEM_COMMIT, MEM_RELEASE, MEM_RESERVE, PAGE_READWRITE, VirtualAlloc, VirtualFree, VirtualUnlock,
 };
-use windows_sys::Win32::System::ProcessStatus::{K32QueryWorkingSetEx, PSAPI_WORKING_SET_EX_INFORMATION};
+use windows_sys::Win32::System::ProcessStatus::{
+    K32GetProcessMemoryInfo, K32QueryWorkingSetEx, PROCESS_MEMORY_COUNTERS_EX, PSAPI_WORKING_SET_EX_INFORMATION,
+};
 use windows_sys::Win32::System::Threading::GetCurrentProcess;
 
 use super::process::Process;
+use crate::error::{Error, Result};
+use crate::pages::{MemoryUse, PagePlace};
 
 /// A page of memory, the least Windows gives a process at once.
 const PAGE: u64 = 0x1000;
@@ -48,6 +52,35 @@ pub fn touched(process: &Process, start: u64, end: u64) -> Vec<Range<u64>> {
         at = next;
     }
     parts
+}
+
+/// The size of the pages of `process`, and where each of those `[start, end)` lies in is, without touching any. `None`
+/// where Windows does not answer, or does not tell untouched pages.
+pub fn page_places(process: &Process, start: u64, end: u64) -> Option<(u64, Vec<PagePlace>)> {
+    let mut found = Vec::new();
+    let mut at = start & !(PAGE - 1);
+    while at < end {
+        let count = (end - at).div_ceil(PAGE).min(ASKED);
+        let places = tells_untouched().then(|| places(process.raw_handle(), at, count)).flatten()?;
+        found.extend(places.into_iter().map(|place| match place {
+            None => PagePlace::Held,
+            Some(NOWHERE) => PagePlace::Untouched,
+            Some(_) => PagePlace::Elsewhere,
+        }));
+        at += count * PAGE;
+    }
+    Some((PAGE, found))
+}
+
+/// How much memory `process` has, as Windows counts it.
+pub fn memory_use(process: &Process) -> Result<MemoryUse> {
+    let mut counters: PROCESS_MEMORY_COUNTERS_EX = unsafe { std::mem::zeroed() };
+    let size = size_of::<PROCESS_MEMORY_COUNTERS_EX>() as u32;
+    counters.cb = size;
+    if unsafe { K32GetProcessMemoryInfo(process.raw_handle(), (&raw mut counters).cast(), size) } == 0 {
+        return Err(Error::last("GetProcessMemoryInfo"));
+    }
+    Ok(MemoryUse { resident: counters.WorkingSetSize as u64, own: counters.PrivateUsage as u64, compressed: None })
 }
 
 /// Where each of the `count` pages from `at` on is: none for one the process holds now. `None` where Windows does not
@@ -133,6 +166,10 @@ mod tests {
         assert_eq!(all(), parts);
         // Asking has touched none of the others, and a range within a page keeps to its ends.
         assert_eq!(all(), parts);
+        let (size, places) = page_places(&process, at(0), at(3 * ASKED)).expect("Windows answers");
+        assert_eq!((size, places.len() as u64), (PAGE, 3 * ASKED));
+        assert_eq!(places[2..5], [PagePlace::Held, PagePlace::Held, PagePlace::Untouched]);
+        assert_eq!(places[2 * ASKED as usize + 5], PagePlace::Elsewhere);
         assert_eq!(touched(&process, at(2) + 0x10, at(3) + 0x20), vec![at(2) + 0x10..at(3) + 0x20]);
         assert_eq!(touched(&process, at(1), at(2) + 8), vec![at(2)..at(2) + 8]);
     }

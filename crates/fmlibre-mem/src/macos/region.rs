@@ -1,5 +1,3 @@
-use std::ops::Range;
-
 use mach2::kern_return::KERN_SUCCESS;
 use mach2::vm::mach_vm_region_recurse;
 use mach2::vm_prot::{VM_PROT_EXECUTE, VM_PROT_READ, VM_PROT_WRITE, vm_prot_t};
@@ -105,12 +103,6 @@ pub fn regions(process: &Process, start: u64, end: u64) -> Vec<Region> {
         }
     }
     out
-}
-
-/// The parts of `[start, end)`, private memory of `process`, that can hold anything but zeros: all of it, as what macOS
-/// does with a page nobody has touched when another process reads it has not been measured.
-pub fn touched(_process: &Process, start: u64, end: u64) -> Vec<Range<u64>> {
-    (start < end).then_some(start..end).into_iter().collect()
 }
 
 /// The region that contains `addr`.
