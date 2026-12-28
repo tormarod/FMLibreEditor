@@ -12,10 +12,12 @@ which pages those are, and how to measure both.
 
 ## macOS, from the kernel's source
 
-Nobody has run this on a Mac yet. What follows is read from Apple's public source of the kernel,
-[apple-oss-distributions/xnu](https://github.com/apple-oss-distributions/xnu), `main` in December 2026 (macOS 26). Apple
-has no other documentation of the call: `mach/mach_vm.h` declares it, and the manual page of `mincore`, which asks the
-same function about the caller's own pages, does not mention compressed ones.
+The tests of this ran on one of GitHub's Macs (macOS 26.7.3, Apple silicon): there macOS told untouched pages of the
+test's own from written ones, asking left them untouched, and they read as zeros. Not measured on any Mac: what reading
+them adds, what macOS says of compressed pages, and the game itself. What follows is read from Apple's public source of
+the kernel, [apple-oss-distributions/xnu](https://github.com/apple-oss-distributions/xnu), `main` in December 2026
+(macOS 26). Apple has no other documentation of the call: `mach/mach_vm.h` declares it, and the manual page of
+`mincore`, which asks the same function about the caller's own pages, does not mention compressed ones.
 
 **Who reads.** The bridge hands the editor the game's task port and does nothing more. The editor's own process then
 calls `mach_vm_read_overwrite` on that port, and the kernel takes the pages out of the game's memory on its behalf

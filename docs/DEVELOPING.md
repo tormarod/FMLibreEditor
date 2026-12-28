@@ -74,8 +74,8 @@ Where nothing the editor reads leads to an object, as for the game's matches or 
 the memory the game has taken and finds the object by its class (`rtti::scan_heap`). Windows gives a process memory for
 a page it took only once the page is touched, and the editor reading it counts: the first such pass took the game from
 2.4 GB in memory to 3.4 GB. So the pass leaves out the pages never touched, which hold nothing
-(`fmlibre_mem::touched`). On macOS it still reads them all, unless `FMLIBRE_LEAVE_UNTOUCHED=1` is set: how macOS tells
-such pages is known from its source only, and has yet to be measured on a Mac. `fmlibre-probe memory` measures it;
+(`fmlibre_mem::touched`). On macOS it still reads them all, unless `FMLIBRE_LEAVE_UNTOUCHED=1` is set: that macOS
+tells such pages from compressed ones is known from its source only, and has yet to be measured on a Mac. `fmlibre-probe memory` measures it;
 [recon/untouched-pages.md](recon/untouched-pages.md) has the steps, for Windows too.
 
 ### When the game loads a save
