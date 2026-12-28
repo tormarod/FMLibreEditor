@@ -5645,6 +5645,41 @@ export const es: Strings = {
     undoTitle: "Deshacer estos cambios en el personal",
   },
 
+  managers: {
+    button: "Buscar mánagers",
+    buttonTitle: "Propone un mánager sin club para cada uno de estos clubes",
+    title: "Mánagers para clubes que no tienen",
+    most: (shown, total) => `Los ${format(shown)} más conocidos de ${format(total)} clubes`,
+    reputation: "Reputación de los mánagers",
+    invalid: "Escribe números enteros de 0 a 10.000.",
+    finding: "Buscando mánagers…",
+    columns: { club: "Club", manager: "Mánager propuesto" },
+    pick: (name, club) => `${name} a ${club}`,
+    pickAll: "Todos los clubes",
+    nobody: "No queda nadie en este intervalo",
+    none: "Todos estos clubes ya tienen mánager.",
+    sameNation: "del país del club",
+    knows: (level) => `conoce el fútbol del país: ${format(level)} de 100`,
+    again: "Empezar de nuevo",
+    againTitle: "Volver a proponer también a los descartados",
+    hint:
+      "La asignación es del editor, no del juego: la reputación más cercana, con preferencia por quienes son del " +
+      "país del club o conocen su fútbol. Quedan fuera quienes van a retirarse. Firman al momento, hasta el final " +
+      "de la próxima temporada.",
+    unknown:
+      "El juego también cubre por su cuenta los puestos vacíos. No se sabe qué hace con uno que iba a cubrir ese " +
+      "mismo día.",
+    wages: (wages) => `${wages} en total`,
+    sign: (count) => (count === 1 ? "Fichar a 1 mánager" : `Fichar a ${format(count)} mánagers`),
+    signing: "Fichando…",
+    done: (count) =>
+      count === 0
+        ? "No se fichó a ningún mánager"
+        : count === 1
+          ? "1 club tiene nuevo mánager"
+          : `${format(count)} clubes tienen nuevo mánager`,
+  },
+
   profileTabs: {
     tabs: {
       overview: "Resumen",

@@ -5836,6 +5836,31 @@ export const zhCN: Strings = {
     undoTitle: "撤销对职员的这些更改",
   },
 
+  managers: {
+    button: "寻找主教练",
+    buttonTitle: "为这些俱乐部各推荐一名无俱乐部的主教练",
+    title: "为没有主教练的俱乐部寻找主教练",
+    most: (shown, total) => `${format(total)} 家俱乐部中声望最高的 ${format(shown)} 家`,
+    reputation: "主教练声望",
+    invalid: "请输入 0 到 10,000 之间的整数。",
+    finding: "正在寻找主教练…",
+    columns: { club: "俱乐部", manager: "推荐的主教练" },
+    pick: (name, club) => `${name}前往${club}`,
+    pickAll: "所有俱乐部",
+    nobody: "此范围内已无人选",
+    none: "这些俱乐部现在都有主教练了。",
+    sameNation: "来自俱乐部所在国家",
+    knows: (level) => `对该国足球的了解：${format(level)}/100`,
+    again: "重新开始",
+    againTitle: "也重新推荐已跳过的人",
+    hint: "匹配由编辑器完成，而非游戏：选择声望最接近的人，优先来自俱乐部所在国家或了解该国足球的人。即将退休的人不在其中。立即签约，至下赛季结束。",
+    unknown: "游戏也会自行填补空缺。如果游戏当天正要填补该空缺，会发生什么尚不清楚。",
+    wages: (wages) => `共 ${wages}`,
+    sign: (count) => `签下 ${format(count)} 名主教练`,
+    signing: "正在签约…",
+    done: (count) => (count === 0 ? "没有签下任何主教练" : `${format(count)} 家俱乐部有了新主教练`),
+  },
+
   profileTabs: {
     tabs: {
       overview: "概览",

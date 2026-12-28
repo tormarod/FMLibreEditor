@@ -5720,6 +5720,41 @@ export const de: Strings = {
     undoTitle: "Diese Änderungen am Mitarbeiterstab rückgängig machen",
   },
 
+  managers: {
+    button: "Trainer finden",
+    buttonTitle: "Für jeden dieser Vereine einen vereinslosen Trainer vorschlagen",
+    title: "Trainer für Vereine ohne Trainer",
+    most: (shown, total) => `Die ${format(shown)} bekanntesten von ${format(total)} Vereinen`,
+    reputation: "Ansehen der Trainer",
+    invalid: "Geben Sie ganze Zahlen von 0 bis 10.000 ein.",
+    finding: "Trainer werden gesucht…",
+    columns: { club: "Verein", manager: "Vorgeschlagener Trainer" },
+    pick: (name, club) => `${name} zu ${club}`,
+    pickAll: "Alle Vereine",
+    nobody: "In diesem Bereich ist niemand übrig",
+    none: "Alle diese Vereine haben inzwischen einen Trainer.",
+    sameNation: "aus dem Land des Vereins",
+    knows: (level) => `kennt den Fußball des Landes: ${format(level)} von 100`,
+    again: "Neu beginnen",
+    againTitle: "Auch die Übergangenen wieder vorschlagen",
+    hint:
+      "Die Zuordnung stammt vom Editor, nicht vom Spiel: das ähnlichste Ansehen, bevorzugt aus dem Land des " +
+      "Vereins oder mit Kenntnis des dortigen Fußballs. Wer bald aufhört, bleibt außen vor. Unterschrieben wird " +
+      "sofort, bis zum Ende der nächsten Saison.",
+    unknown:
+      "Auch das Spiel besetzt freie Stellen selbst. Was es mit einer Stelle macht, die es am selben Tag besetzen " +
+      "wollte, ist nicht bekannt.",
+    wages: (wages) => `Insgesamt ${wages}`,
+    sign: (count) => (count === 1 ? "1 Trainer verpflichten" : `${format(count)} Trainer verpflichten`),
+    signing: "Wird verpflichtet…",
+    done: (count) =>
+      count === 0
+        ? "Kein Trainer wurde verpflichtet"
+        : count === 1
+          ? "1 Verein hat einen neuen Trainer"
+          : `${format(count)} Vereine haben einen neuen Trainer`,
+  },
+
   profileTabs: {
     tabs: {
       overview: "Übersicht",

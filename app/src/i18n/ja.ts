@@ -5464,6 +5464,31 @@ export const ja: Strings = {
     undoTitle: "スタッフの変更を元に戻します",
   },
 
+  managers: {
+    button: "監督を探す",
+    buttonTitle: "これらのクラブそれぞれに、所属のない監督を提案します",
+    title: "監督が不在のクラブの監督",
+    most: (shown, total) => `${format(total)}クラブのうち評価の高い${format(shown)}クラブ`,
+    reputation: "監督の評価",
+    invalid: "0～10,000の整数を入力してください。",
+    finding: "監督を探しています…",
+    columns: { club: "クラブ", manager: "提案する監督" },
+    pick: (name, club) => `${name}を${club}へ`,
+    pickAll: "すべてのクラブ",
+    nobody: "この範囲にはもう誰もいません",
+    none: "これらのクラブにはすべて監督がいます。",
+    sameNation: "クラブと同じ国の出身",
+    knows: (level) => `その国のサッカーの知識：100中${format(level)}`,
+    again: "最初からやり直す",
+    againTitle: "見送った人も改めて提案します",
+    hint: "組み合わせはゲームではなくこのエディターによるものです。評価が最も近い人を選び、クラブと同じ国の出身者やその国のサッカーを知る人を優先します。引退予定の人は除きます。契約はすぐに結ばれ、来シーズン終了までです。",
+    unknown: "空席はゲーム自身も埋めます。ゲームが同じ日に埋めようとしていた席をどう扱うかは分かっていません。",
+    wages: (wages) => `合計${wages}`,
+    sign: (count) => `${format(count)}人の監督と契約`,
+    signing: "契約中…",
+    done: (count) => (count === 0 ? "契約した監督はいません" : `${format(count)}クラブに新しい監督が就任しました`),
+  },
+
   profileTabs: {
     tabs: {
       overview: "概要",

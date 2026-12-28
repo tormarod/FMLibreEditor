@@ -6494,6 +6494,47 @@ export const en = {
     undoTitle: "Take these changes to the staff back",
   },
 
+  /** Managers for the clubs the Clubs list shows without one (see `ManagersDialog`). */
+  managers: {
+    button: "Find managers",
+    buttonTitle: "Propose a manager without a club for each of these clubs",
+    title: "Managers for clubs without one",
+    /** Under the title, when there are more clubs than are looked at. */
+    most: (shown: number, total: number) => `The ${format(shown)} best known of ${format(total)} clubs`,
+    reputation: "Managers' reputation",
+    invalid: "Enter whole numbers from 0 to 10,000.",
+    finding: "Looking for managers…",
+    columns: { club: "Club", manager: "Proposed manager" },
+    /** The names of a row's check box and of the one for all of them. */
+    pick: (name: string, club: string) => `${name} to ${club}`,
+    pickAll: "Every club",
+    /** In place of a manager, and of the table when no club lacks one. */
+    nobody: "No one left in this range",
+    none: "All of these clubs have a manager now.",
+    /** What speaks for a manager, between the reputation and the wage; `level` is up to 100. */
+    sameNation: "from the club's nation",
+    knows: (level: number) => `knows its nation's football: ${format(level)} of 100`,
+    /** Takes back what “Another” passed over. */
+    again: "Start again",
+    againTitle: "Propose those passed over again too",
+    hint:
+      "The editor's own matching, not the game's: the nearest in reputation, preferring those from the club's " +
+      "nation or who know its football. Those due to retire are left out. They sign at once, until the end of next " +
+      "season.",
+    unknown: "The game also fills empty places itself. What it does with one it was filling the same day is not known.",
+    /** In the foot: what those picked are paid together, with the time it is for. */
+    wages: (wages: string) => `${wages} in all`,
+    sign: (count: number) => (count === 1 ? "Sign 1 manager" : `Sign ${format(count)} managers`),
+    signing: "Signing…",
+    /** What it did, over the list of the clubs. */
+    done: (count: number) =>
+      count === 0
+        ? "No manager was signed"
+        : count === 1
+          ? "1 club has a new manager"
+          : `${format(count)} clubs have a new manager`,
+  },
+
   /**
    * The tabs of a player's, a member of staff's and a club's profile (see `ProfileTabs`), the button that gives a
    * profile the whole window, the digest on the Overview tab and the History tab.

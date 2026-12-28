@@ -222,6 +222,12 @@ it connects again and puts it back. A value you write yourself during the boost 
 - **Best staff**, in a club's Staff tab: the best coaches, physios, scouts and others for a wage
   limit, from those without a club or from other clubs too. It says who would come and go, place by
   place; tick the changes you want, ask for somebody else, or choose how many of each you need.
+- **Find managers**, in the club list while its **Without a manager** filter is on: a manager
+  without a club for each club shown (the 200 best known), as well known as you choose. The matching
+  is the app's own, not the game's: the nearest in reputation, sooner someone from the club's nation
+  or who knows its football, nobody twice and no one about to retire. Untick clubs or ask for
+  somebody else, then sign them all; one Undo takes them back. If a signing fails, the others go on
+  and the dialog says which clubs got their manager.
 - Arrange a transfer for the game to make, on its next day or a later one (Windows, and Macs with
   Apple silicon): the game moves the player, pays the fee, and keeps the move in his career
   history, with this season's matches at his old club, as it does for its own transfers.

@@ -1,3 +1,4 @@
+mod appointing;
 mod backroom;
 mod boost;
 mod bridge;
@@ -8956,6 +8957,8 @@ pub fn run() {
             backroom::backroom,
             backroom::plan_backroom,
             backroom::build_backroom,
+            appointing::plan_managers,
+            appointing::appoint_managers,
             club_records::club_records,
             club_records::change_club_record,
             national_status,
@@ -9132,6 +9135,7 @@ mod tests {
     fn no_command_runs_on_the_windows_thread() {
         let sources = [
             include_str!("lib.rs"),
+            include_str!("appointing.rs"),
             include_str!("bridge.rs"),
             include_str!("planner.rs"),
             include_str!("self_update.rs"),
