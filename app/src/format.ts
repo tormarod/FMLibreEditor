@@ -76,9 +76,23 @@ export function formatTime(ms: number): string {
   return [time.getHours(), time.getMinutes(), time.getSeconds()].map((part) => String(part).padStart(2, "0")).join(":");
 }
 
-/** A moment (milliseconds since 1970) as the local date and time, the way the language writes both. */
+const moments = new Intl.DateTimeFormat(intlLocale, {
+  day: "numeric",
+  month: "numeric",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hourCycle: "h23",
+});
+
+/**
+ * A moment (milliseconds since 1970) as the local date and time, "28/12/2026, 14:05:09": the way the language writes
+ * them, but by the 24-hour clock everywhere, as `formatTime`. A line breaks between the two only: the spaces within a
+ * Korean date ("2026. 12. 28.") are no-break ones.
+ */
 export function formatDateTime(ms: number): string {
-  return new Date(ms).toLocaleString(intlLocale);
+  return moments.format(ms).replace(/\. (?=\d+\.)/g, ".\u00a0");
 }
 
 /**
