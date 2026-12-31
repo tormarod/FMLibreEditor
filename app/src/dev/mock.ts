@@ -7581,6 +7581,8 @@ async function mockCommand<T>(command: string, args?: Record<string, unknown>): 
       }
       return details(player) as T;
     }
+    case "tactic_roles":
+      return ROLES as T;
     case "role_fit": {
       const uid = Number(args?.uid);
       const player = players.find((p) => p.uid === uid);

@@ -8344,8 +8344,16 @@ fn scouting_similar(
     Ok(connection.session.similar(reference, &request, &buyer, players, clubs, humans)?)
 }
 
+/// Every role of the game with the attributes it asks for, as the game's own profile of a player marks them: what the
+/// profile here can mark. Asks nothing of the game.
+#[tauri::command(async)]
+fn tactic_roles() -> &'static [fmlibre_core::Role] {
+    ROLES
+}
+
 /// How well the player `uid` fits every role of a line he can play (see `fmlibre_core::role_fit`): the Role fit section
-/// of his profile's Tactics tab. Only reads what the list holds of him.
+/// of his profile's Tactics tab, and the order of the roles whose attributes his Attributes tab can mark. Only reads
+/// what the list holds of him.
 #[tauri::command(async)]
 fn role_fit(state: State<'_, AppState>, uid: u32) -> Result<Vec<fmlibre_core::RoleFit>, Failure> {
     let guard = state.lock()?;
@@ -9347,6 +9355,7 @@ pub fn run() {
             scouting_opportunities,
             scouting_similar,
             role_fit,
+            tactic_roles,
             save_scout_report,
             youth_intakes,
             birth_cities,

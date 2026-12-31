@@ -5921,6 +5921,13 @@ export const ja: Strings = {
     frozen: "固定中",
     frozenParts: { attributes: "能力値", fitness: "コンディションと試合勘", positions: "ポジション" },
     noHistory: "まだエディターでここを変更していません",
+    roleMarks: {
+      roleIn: (phase: string) => `役割 · ${phase}`,
+      none: "役割なし",
+      others: (phase: string) => `その他の役割 · ${phase}`,
+      key: "必須",
+      preferable: "望ましい",
+    },
     roleFit: {
       title: "役割適合度",
       showAll: (n: number) => `すべて表示（${format(n)}）`,

@@ -7060,6 +7060,18 @@ export const en = {
     frozenParts: { attributes: "Attributes", fitness: "Energy and sharpness", positions: "Positions" },
     /** The History tab when the change log has nothing for the profile. */
     noHistory: "Nothing has been changed here with the editor yet",
+    /**
+     * Over the attributes: the role whose attributes are marked, as the game's own profile marks them, with the game's
+     * words for the two marks; "In possession" or "Out of possession" is told with the role. The others are the roles
+     * of the lines he cannot play.
+     */
+    roleMarks: {
+      roleIn: (phase: string) => `Role · ${phase}`,
+      none: "No role",
+      others: (phase: string) => `Other roles · ${phase}`,
+      key: "Key",
+      preferable: "Preferable",
+    },
     /** Role fit, in the Tactics tab: the heading, the button under a long table, and the line over a role's attributes. */
     roleFit: {
       title: "Role fit",

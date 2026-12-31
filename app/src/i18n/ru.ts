@@ -5984,6 +5984,13 @@ export const ru: Strings = {
     frozen: "Заморожено",
     frozenParts: { attributes: "Атрибуты", fitness: "Энергия и форма", positions: "Позиции" },
     noHistory: "Здесь пока ничего не изменено редактором",
+    roleMarks: {
+      roleIn: (phase: string) => `Роль · ${phase}`,
+      none: "Без роли",
+      others: (phase: string) => `Другие роли · ${phase}`,
+      key: "Ключевые",
+      preferable: "Приоритетные",
+    },
     roleFit: {
       title: "Соответствие ролям",
       showAll: (n: number) => `Показать все (${format(n)})`,

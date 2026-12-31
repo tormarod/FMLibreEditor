@@ -16,6 +16,7 @@ import type {
   PlacePlan,
   PlanRequest,
   PlayerDetails,
+  Role,
   RoleFit,
   Similar,
   SimilarRequest,
@@ -68,6 +69,9 @@ export const findPerformers = (request: PerformerRequest) => call<Performers>("p
 
 /** How well the player `uid` fits every role of a line he can play: the Role fit section of his Tactics tab. */
 export const roleFit = (uid: number) => call<RoleFit[]>("role_fit", { uid });
+
+/** Every role of the game, with the attributes it asks for. */
+export const tacticRoles = () => call<Role[]>("tactic_roles");
 
 /** Everything the profile shows of a player: what a comparison and a report are made from. */
 export const playerDetails = (uid: number) => call<PlayerDetails>("player_details", { uid });

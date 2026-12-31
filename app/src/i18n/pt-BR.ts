@@ -6371,6 +6371,13 @@ export const ptBR: Strings = {
     frozen: "Congelado",
     frozenParts: { attributes: "Atributos", fitness: "Energia e ritmo de jogo", positions: "Posições" },
     noHistory: "Nada foi alterado aqui com o editor ainda",
+    roleMarks: {
+      roleIn: (phase: string) => `Função · ${phase}`,
+      none: "Nenhuma função",
+      others: (phase: string) => `Outras funções · ${phase}`,
+      key: "Chave",
+      preferable: "Preferível",
+    },
     roleFit: {
       title: "Encaixe na função",
       showAll: (n: number) => `Mostrar tudo (${format(n)})`,

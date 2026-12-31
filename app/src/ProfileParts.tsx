@@ -505,6 +505,16 @@ export interface RatingRow {
   trend?: { up: boolean; good: boolean; title: string };
   /** A high value is no better than a low one: it is shown in the colour of text. */
   neutral?: boolean;
+  /** What the attribute is to the role picked over the attributes (see `RoleMarks`). */
+  mark?: RoleMark;
+}
+
+/** What the game's profile marks an attribute as for a role. */
+export type RoleMark = "key" | "preferable";
+
+/** The mark before the name of an attribute a role asks for: filled for a key one, an outline for a preferable one. */
+export function RoleMarkSign({ mark }: { mark: RoleMark }) {
+  return <span className={`role-mark ${mark}`} role="img" aria-label={profileTabsText.roleMarks[mark]} />;
 }
 
 
@@ -649,8 +659,9 @@ function RatingItem({ row }: { row: RatingRow }) {
   const colour = row.neutral ? "neutral" : row.value !== undefined && tierClass(row.value, row.lowerIsBetter);
   const band = colour ? `value ${colour}` : "value";
   return (
-    <div className="stat" title={row.title}>
+    <div className={row.mark ? `stat role-${row.mark}` : "stat"} title={row.title}>
       <dt>
+        {row.mark && <RoleMarkSign mark={row.mark} />}
         {row.label}
         {rule && !editing && <RuleLock note={ruleNote(rule)} />}
       </dt>

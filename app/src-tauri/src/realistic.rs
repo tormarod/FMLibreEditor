@@ -392,7 +392,7 @@ mod tests {
         search_clubs search_national_teams search_players search_staff season_loan_end set_attribute_rules set_career \
         set_development_speed set_development_target set_favourite set_nation_development_speed set_realistic \
         set_up_bridge show_export squad_lists squad_plan squad_progress stadium_name staff_by_uid staff_details \
-        staff_jobs staff_names stop_automations switch_automation team_action template_text templates \
+        staff_jobs staff_names stop_automations switch_automation tactic_roles team_action template_text templates \
         transfer_competitions transfer_plan transfer_windows turn_on_career typical_attributes undo_batch undo_change \
         undo_changes undo_since_mark unfreeze unfreeze_all watch_list watch_lists watch_news watch_players \
         wonderkids youth_intakes youth_quality";

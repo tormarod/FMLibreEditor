@@ -22,7 +22,6 @@ import {
   profileText,
   progressText,
   realisticText,
-  scoutingText,
   wageLabel,
   type AttributeKey,
 } from "./labels";
@@ -41,7 +40,7 @@ import { SeasonTab } from "./PlayerSeason";
 import { RecallDialog } from "./RecallDialog";
 import { renameLabel, renameNote, useRenameDialog } from "./NamesDialog";
 import { releaseLabel, releaseNote, useReleaseDialog } from "./ReleaseDialog";
-import { roleFit } from "./scoutApi";
+import { phaseName, PHASES, RoleLine, useRoleMarks } from "./RoleMarks";
 import { roleName } from "./ScoutParts";
 import { InternationalPlan, JobsGroup, PeopleGroup } from "./PeopleGroup";
 import { PromiseList } from "./PromiseList";
@@ -63,6 +62,7 @@ import {
   RatingGroup,
   type RatingRow,
   ReputationBars,
+  type RoleMark,
   tierClass,
   useProfileDetails,
   WageFact,
@@ -77,7 +77,6 @@ import type {
   FmDate,
   Line,
   LoanDetails,
-  Phase,
   PlayerDetails,
   PlayerProgress,
   PlayerSummary,
@@ -399,7 +398,8 @@ function PlayerPanels({ details, progress, version, ids, seen, part, onPart }: P
   const unscouted = isUnscouted(details, rules);
   const records = progress?.details;
   const moved = records ? attributeChanges(records, referenceOf(records, DEFAULT_RANGE)) : NO_CHANGES;
-  const attributeRows = (shown: PlayerDetails, keys: readonly AttributeKey[]) => rowsOf(shown, keys, moved);
+  const roles = useRoleMarks(details, goalkeeper);
+  const attributeRows = (shown: PlayerDetails, keys: readonly AttributeKey[]) => rowsOf(shown, keys, moved, roles.marks);
   const held = useHeldRules("player", details.uid, details);
   return (
     <>
@@ -414,8 +414,9 @@ function PlayerPanels({ details, progress, version, ids, seen, part, onPart }: P
         ) : (
           <>
             <AttributeActions entity="player" details={details} />
+            <RoleLine of={roles} />
             <HeldRulesContext.Provider value={held}>
-              <div className="profile-pair">
+              <div className="profile-pair role-marks">
                 <div className="profile-columns">
                   {goalkeeper ? (
                     <RatingGroup title={profileText.goalkeeping} rows={attributeRows(details, GOALKEEPING)} />
@@ -445,7 +446,7 @@ function PlayerPanels({ details, progress, version, ids, seen, part, onPart }: P
           </section>
           <PositionRatings ratings={details.positionRatings} />
         </div>
-        <RoleFitGroup details={details} />
+        <RoleFitGroup details={details} fits={roles.fits} />
       </TabPanel>
 
       <TabPanel ids={ids("season")} className="profile-panel">
@@ -621,32 +622,17 @@ const oneDecimal = (value: number) => Math.round(value * 10) / 10;
 /** How many roles a table of Role fit shows until Show all is clicked. */
 const ROLE_ROWS = 8;
 
-const PHASES: readonly Phase[] = ["inPossession", "outOfPossession"];
-
 /**
  * Role fit, under the positions of the Tactics tab: how well he fits each role of the lines he can play, the best first,
  * in a table for each phase. A role opens the attributes it leans on. While he is edited the fit follows the values
  * typed (attributes and position ratings), worked out here as the core does; nothing shows for a player with no role.
  */
-function RoleFitGroup({ details }: { details: PlayerDetails }) {
-  const [fits, setFits] = useState<RoleFit[] | null>(null);
+function RoleFitGroup({ details, fits }: { details: PlayerDetails; fits: RoleFit[] | null }) {
   // The role open, as "phase:key"; one at a time.
   const [open, setOpen] = useState<string | null>(null);
   const session = useEditSession();
   // The bands' limits may change while it is shown.
   useAppearance();
-
-  // Asked again whenever the profile is read again, after a change was written.
-  useEffect(() => {
-    let current = true;
-    roleFit(details.uid).then(
-      (found) => current && setFits(found),
-      () => current && setFits(null),
-    );
-    return () => {
-      current = false;
-    };
-  }, [details]);
 
   if (fits === null) {
     return null;
@@ -686,7 +672,7 @@ function RoleFitGroup({ details }: { details: PlayerDetails }) {
         {PHASES.map((phase) => (
           <RoleFitTable
             key={phase}
-            title={phase === "inPossession" ? scoutingText.brief.inPossession : scoutingText.brief.outOfPossession}
+            title={phaseName(phase)}
             fits={shown.filter((fit) => fit.phase === phase).sort((a, b) => b.fit - a.fit)}
             open={open}
             onToggle={(id) => setOpen(open === id ? null : id)}
@@ -784,11 +770,22 @@ function Height({ cm }: { cm: number }) {
   );
 }
 
-/** The rows of the attributes `keys`; one that moved (see `attributeChanges`) gets an arrow that says from what. */
-function rowsOf(details: PlayerDetails, keys: readonly AttributeKey[], moved: ReadonlyMap<string, Change>): RatingRow[] {
+/**
+ * The rows of the attributes `keys`: one that moved (see `attributeChanges`) gets an arrow that says from what, one the
+ * role picked asks for its mark.
+ */
+function rowsOf(
+  details: PlayerDetails,
+  keys: readonly AttributeKey[],
+  moved: ReadonlyMap<string, Change>,
+  marks: ReadonlyMap<string, RoleMark>,
+): RatingRow[] {
   return keys.map((key) => {
     const lowerIsBetter = LOWER_IS_BETTER.has(key);
-    const row = attributeRow(key, ATTRIBUTE_LABELS[key], details.attributes[key], { lowerIsBetter });
+    const row: RatingRow = {
+      ...attributeRow(key, ATTRIBUTE_LABELS[key], details.attributes[key], { lowerIsBetter }),
+      mark: marks.get(key),
+    };
     const change = moved.get(key);
     // Only while the profile shows what the record ends with: not a value edited since.
     if (!change || change.to !== row.value) {

@@ -5951,6 +5951,13 @@ export const ko: Strings = {
     frozen: "고정됨",
     frozenParts: { attributes: "능력치", fitness: "컨디션 및 경기력", positions: "포지션" },
     noHistory: "아직 에디터로 여기에서 바꾼 것이 없습니다",
+    roleMarks: {
+      roleIn: (phase: string) => `역할 · ${phase}`,
+      none: "역할 없음",
+      others: (phase: string) => `다른 역할 · ${phase}`,
+      key: "중요",
+      preferable: "선호",
+    },
     roleFit: {
       title: "역할 적합도",
       showAll: (n: number) => `모두 보기 (${format(n)})`,

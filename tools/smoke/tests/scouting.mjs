@@ -1,9 +1,9 @@
 // The Scouting tab's extras: the lists of opportunities (the cards count what the core counts, every player of a list
 // is on it for its reason), players like one (from "Find a replacement"), the comparison with the club's best player
 // at the position, the scout report saved as a picture in the exports folder, the squad on a pitch, what a signing
-// would add to the best XI, and the youth intakes of the club and of another one. The transfer planner and the best XI
-// have a test of their own (planner), and so have the wonderkids (prospects) and the watch lists (watch). Writes
-// nothing to the game.
+// would add to the best XI, the role marked in a candidate's profile, and the youth intakes of the club and of another
+// one. The transfer planner and the best XI have a test of their own (planner), and so have the wonderkids (prospects)
+// and the watch lists (watch). Writes nothing to the game.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { sleep, VIS } from "../lib/app.mjs";
@@ -198,6 +198,7 @@ export async function run({ app, report, connection }) {
   report.check("the table is a click away", await app.js(`!!document.querySelector(".scout-depth-table")`));
 
   await gains(app, report);
+  await measuredRole(app, report);
 
   await youthIntakes(app, report);
 
@@ -225,6 +226,27 @@ async function gains(app, report) {
   await app.waitFor(`${VIS}(".scout-recommend tbody tr") || ${VIS}(".scout-recommend .empty")`, "the advice", 30000);
   const column = await app.js(`!!${VIS}(".scout-recommend th.scout-col-gain") || !!${VIS}(".scout-recommend .empty")`);
   report.check("the advice shows the Gain column", column);
+}
+
+/** The profile of the first candidate of the transfer advice marks the attributes of the role he was measured for. */
+async function measuredRole(app, report) {
+  await openSection(app, "recommend");
+  await app.waitFor(`${VIS}(".scout-recommend tbody tr") || ${VIS}(".scout-recommend .empty")`, "the advice", 30000);
+  const row = `${VIS}(".scout-recommend tbody tr")`;
+  if (!(await app.js(`!!${row}`))) {
+    report.skip("the role marked in a candidate's profile", "the advice has no candidate");
+    return;
+  }
+  const measured = await app.js(`${row}.querySelector(".scout-fit-roles").title.split(" / ")[0]`);
+  await app.click(`${row}.querySelector(".name-link")`, "the first candidate");
+  await app.profileTab("Attributes");
+  const select = `document.querySelector(".modal-backdrop .profile select[name=role]")`;
+  await app.waitFor(`${select}?.value`, "a role in the candidate's profile", 15000).catch(() => {});
+  const marked = await app.js(`${select}?.value ? ${select}.selectedOptions[0].textContent : ""`);
+  report.check("a candidate's profile marks the role he was measured for", measured !== "" && marked === measured,
+    `${marked || "none"} (measured for ${measured})`);
+  await app.press("Escape");
+  await app.waitFor(`!document.querySelector(".modal-backdrop .profile")`, "the candidate's profile to close");
 }
 
 /** An intake's day as a number, 0 for none. */

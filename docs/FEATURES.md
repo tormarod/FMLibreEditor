@@ -60,6 +60,9 @@ The game shows a change once you press **Continue** in FM.
   commands. The tabs (Ctrl+1 to 7), the list's search (Ctrl+F), Edit (Ctrl+E), Apply (Ctrl+S)
   and Reload data (Ctrl+R) have shortcuts too, with ⌘ on macOS. **Keyboard shortcuts…** in the
   settings lists them and lets you change each.
+- A player's Attributes tab marks the attributes a role asks for, the key and the preferable
+  ones, as the game's own profile does: his best role by itself, or any role you pick. Opened
+  from Scouting's recommendations, it marks the role he was measured for.
 - A player's Tactics tab lists his fit for every role of the lines he can play, and which
   attributes each role leans on.
 - A player's **Statistics** tab has his season by kind of match, and where he stands among those

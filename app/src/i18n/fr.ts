@@ -6227,6 +6227,13 @@ export const fr: Strings = {
     frozen: "Bloqué",
     frozenParts: { attributes: "Attributs", fitness: "Énergie et forme physique", positions: "Postes" },
     noHistory: "Rien n'a encore été modifié ici avec l'éditeur",
+    roleMarks: {
+      roleIn: (phase: string) => `Rôle · ${phase}`,
+      none: "Aucun rôle",
+      others: (phase: string) => `Autres rôles · ${phase}`,
+      key: "Clés",
+      preferable: "Préférables",
+    },
     roleFit: {
       title: "Adéquation au rôle",
       showAll: (n: number) => `Tout afficher (${format(n)})`,

@@ -5949,6 +5949,13 @@ export const id: Strings = {
     frozen: "Dibekukan",
     frozenParts: { attributes: "Atribut", fitness: "Energi dan ketajaman", positions: "Posisi" },
     noHistory: "Belum ada yang diubah di sini dengan editor",
+    roleMarks: {
+      roleIn: (phase: string) => `Peran · ${phase}`,
+      none: "Tanpa peran",
+      others: (phase: string) => `Peran lain · ${phase}`,
+      key: "Kunci",
+      preferable: "Lebih disukai",
+    },
     roleFit: {
       title: "Kecocokan peran",
       showAll: (n: number) => `Tampilkan semua (${format(n)})`,
