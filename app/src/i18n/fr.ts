@@ -4785,6 +4785,7 @@ export const fr: Strings = {
       wccm: "Milieu axial de couverture dans la largeur",
       sdm: "Milieu défensif de couverture",
       socf: "Attaquant central de contre-attaque de couloir",
+      soam: "Milieu offensif de contre-attaque de couloir",
       tam: "Milieu offensif de couverture",
       prwb: "Latéral offensif de pressing",
       swcb: "Défenseur central excentré stoppeur",
@@ -6226,6 +6227,13 @@ export const fr: Strings = {
     frozen: "Bloqué",
     frozenParts: { attributes: "Attributs", fitness: "Énergie et forme physique", positions: "Postes" },
     noHistory: "Rien n'a encore été modifié ici avec l'éditeur",
+    roleMarks: {
+      roleIn: (phase: string) => `Rôle · ${phase}`,
+      none: "Aucun rôle",
+      others: (phase: string) => `Autres rôles · ${phase}`,
+      key: "Clés",
+      preferable: "Préférables",
+    },
     roleFit: {
       title: "Adéquation au rôle",
       showAll: (n: number) => `Tout afficher (${format(n)})`,

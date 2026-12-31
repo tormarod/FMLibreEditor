@@ -4,8 +4,9 @@
 //! A tactic's slots carry a role for when the team has the ball and one for when it has not (see
 //! [`crate::TacticLayout`]). The game stores a role as a mask of two bits: one of bits 21 to 23, and one that names
 //! the role, numbered apart for the two phases. [`ROLES`] holds the masks read against the game's tactics screen and,
-//! for each role, the line it plays in and the attributes it leans on. Those weights are the editor's own reading of
-//! what each role asks for; the game's own are not known.
+//! for each role, the line it plays in and the attributes the game marks for it in a player's profile, as Key and as
+//! Preferable. How much each counts is the editor's own (a key attribute three times a preferable one); what the game
+//! makes of them is not known.
 //!
 //! Everything here only reads memory.
 
@@ -165,7 +166,8 @@ pub struct Role {
     /// The mask the game stores.
     #[serde(skip)]
     pub mask: u64,
-    /// The attributes it leans on most, and the ones that help.
+    /// The attributes the game marks as Key for it in a player's profile, and the ones it marks as Preferable, both in
+    /// the order of the profile's columns.
     pub key_attributes: &'static [&'static str],
     pub other_attributes: &'static [&'static str],
 }
@@ -190,631 +192,297 @@ macro_rules! role {
 /// The roles whose masks are known: read on Monza's tactic (Steam build 26340721) in three formations and role sets.
 /// `cm` with the ball, `wm` without it and the plain goalkeeper (`gk`) of both phases were read later, on macOS (Steam
 /// build 26797085).
-/// The 17 that remained were read on the tactics screen on Windows (same build), so that every role the game offers has
-/// a mask: 78.
+/// The 17 that remained of the 78 on the tactics screen were read there on Windows (same build). `soam` is the 79th, a
+/// role the player's profile lists too: two of the game's own tactics (0.9.2701.0) hold the one mask left without a
+/// name, at an attacking midfielder's place without the ball.
+///
+/// The attributes are those the profile marks for each role, read there role by role (0.9.2701.0, see
+/// `docs/recon/fm27-tactics-and-value.md`).
+#[rustfmt::skip]
 pub const ROLES: &[Role] = &[
     // In possession.
-    role!(
-        "gk",
-        InPossession,
-        Goalkeeper,
-        0 / 21,
-        ["handling", "reflexes", "positioning", "one_on_ones", "command_of_area", "kicking"],
-        ["aerial_reach", "communication", "concentration", "passing"]
-    ),
-    role!(
-        "bgk",
-        InPossession,
-        Goalkeeper,
-        12 / 22,
-        ["passing", "kicking", "first_touch", "composure", "reflexes", "handling"],
-        ["vision", "decisions", "one_on_ones", "throwing", "command_of_area"]
-    ),
-    role!(
-        "ngk",
-        InPossession,
-        Goalkeeper,
-        53 / 21,
-        ["handling", "reflexes", "kicking", "aerial_reach", "command_of_area", "concentration"],
-        ["positioning", "one_on_ones", "strength", "communication"]
-    ),
-    role!(
-        "cb",
-        InPossession,
-        CentreBack,
-        1 / 21,
-        ["marking", "tackling", "heading", "positioning", "jumping_reach", "strength"],
-        ["concentration", "anticipation", "composure", "decisions", "bravery", "pace"]
-    ),
-    role!(
-        "bcb",
-        InPossession,
-        CentreBack,
-        24 / 21,
-        ["passing", "composure", "marking", "tackling", "positioning", "first_touch"],
-        ["vision", "technique", "decisions", "heading", "anticipation"]
-    ),
-    role!(
-        "ncb",
-        InPossession,
-        CentreBack,
-        29 / 21,
-        ["heading", "marking", "tackling", "strength", "jumping_reach", "positioning"],
-        ["bravery", "aggression", "concentration"]
-    ),
-    role!(
-        "acb",
-        InPossession,
-        CentreBack,
-        14 / 21,
-        ["passing", "first_touch", "composure", "decisions", "tackling", "technique"],
-        ["dribbling", "vision", "anticipation", "positioning", "marking"]
-    ),
-    role!(
-        "ocb",
-        InPossession,
-        CentreBack,
-        54 / 23,
-        ["crossing", "dribbling", "pace", "stamina", "tackling", "marking"],
-        ["work_rate", "off_the_ball", "acceleration", "positioning"]
-    ),
-    role!(
-        "fb",
-        InPossession,
-        FullBack,
-        2 / 22,
-        ["tackling", "marking", "positioning", "anticipation", "crossing"],
-        ["concentration", "pace", "stamina", "teamwork", "work_rate"]
-    ),
-    role!(
-        "ifb",
-        InPossession,
-        FullBack,
-        52 / 21,
-        ["passing", "first_touch", "composure", "decisions", "tackling", "positioning"],
-        ["technique", "anticipation", "marking", "vision"]
-    ),
-    role!(
-        "wb",
-        InPossession,
-        WingBack,
-        3 / 22,
-        ["crossing", "stamina", "work_rate", "pace", "acceleration", "tackling"],
-        ["off_the_ball", "teamwork", "dribbling", "marking", "positioning"]
-    ),
-    role!(
-        "iwb",
-        InPossession,
-        WingBack,
-        44 / 21,
-        ["passing", "first_touch", "decisions", "composure", "technique", "tackling"],
-        ["teamwork", "stamina", "work_rate", "vision", "anticipation"]
-    ),
-    role!(
-        "pwb",
-        InPossession,
-        WingBack,
-        55 / 22,
-        ["passing", "vision", "technique", "first_touch", "crossing", "decisions"],
-        ["stamina", "dribbling", "flair", "composure"]
-    ),
-    role!(
-        "awb",
-        InPossession,
-        WingBack,
-        38 / 23,
-        ["crossing", "dribbling", "pace", "acceleration", "stamina", "off_the_ball"],
-        ["technique", "flair", "first_touch", "work_rate", "agility"]
-    ),
-    role!(
-        "dm",
-        InPossession,
-        DefensiveMidfield,
-        4 / 21,
-        ["tackling", "positioning", "anticipation", "concentration", "passing", "teamwork"],
-        ["marking", "decisions", "composure", "stamina", "work_rate"]
-    ),
-    role!(
-        "hb",
-        InPossession,
-        DefensiveMidfield,
-        35 / 21,
-        ["positioning", "marking", "tackling", "anticipation", "composure", "passing"],
-        ["decisions", "concentration", "heading", "strength", "teamwork"]
-    ),
-    role!(
-        "bbm",
-        InPossession,
-        DefensiveMidfield,
-        16 / 22,
-        ["stamina", "work_rate", "passing", "tackling", "off_the_ball", "teamwork"],
-        ["finishing", "long_shots", "dribbling", "first_touch", "pace", "strength"]
-    ),
-    role!(
-        "bbp",
-        InPossession,
-        DefensiveMidfield,
-        46 / 22,
-        ["passing", "vision", "first_touch", "technique", "stamina", "decisions"],
-        ["work_rate", "off_the_ball", "long_shots", "composure"]
-    ),
-    role!(
-        "cm",
-        InPossession,
-        CentralMidfield,
-        5 / 22,
-        ["passing", "first_touch", "decisions", "teamwork", "work_rate", "stamina"],
-        ["tackling", "technique", "off_the_ball", "vision", "composure"]
-    ),
-    role!(
-        "dlp",
-        InPossession,
-        DefensiveMidfield,
-        15 / 22,
-        ["passing", "vision", "first_touch", "technique", "decisions", "composure"],
-        ["teamwork", "anticipation", "positioning", "tackling"]
-    ),
-    role!(
-        "chm",
-        InPossession,
-        CentralMidfield,
-        56 / 23,
-        ["off_the_ball", "dribbling", "stamina", "work_rate", "passing", "acceleration"],
-        ["first_touch", "technique", "finishing", "pace"]
-    ),
-    role!(
-        "wcm",
-        InPossession,
-        CentralMidfield,
-        48 / 22,
-        ["crossing", "stamina", "work_rate", "passing", "teamwork", "off_the_ball"],
-        ["dribbling", "pace", "decisions", "first_touch"]
-    ),
-    role!(
-        "ap",
-        InPossession,
-        CentralMidfield,
-        17 / 23,
-        ["passing", "vision", "technique", "first_touch", "decisions", "composure"],
-        ["flair", "dribbling", "off_the_ball", "anticipation", "agility"]
-    ),
-    role!(
-        "am",
-        InPossession,
-        AttackingMidfield,
-        9 / 23,
-        ["off_the_ball", "first_touch", "technique", "passing", "long_shots", "dribbling"],
-        ["composure", "finishing", "flair", "vision", "anticipation", "decisions"]
-    ),
-    role!(
-        "w",
-        InPossession,
-        Wide,
-        7 / 22,
-        ["crossing", "dribbling", "pace", "acceleration", "technique", "agility"],
-        ["first_touch", "off_the_ball", "flair", "stamina", "work_rate"]
-    ),
-    role!(
-        "if",
-        InPossession,
-        Wide,
-        27 / 23,
-        ["dribbling", "finishing", "off_the_ball", "acceleration", "pace", "technique"],
-        ["first_touch", "composure", "agility", "flair", "long_shots", "anticipation"]
-    ),
-    role!(
-        "iw",
-        InPossession,
-        Wide,
-        49 / 22,
-        ["dribbling", "first_touch", "technique", "acceleration", "agility", "passing"],
-        ["composure", "vision", "off_the_ball", "flair", "teamwork"]
-    ),
-    role!(
-        "pw",
-        InPossession,
-        Wide,
-        43 / 22,
-        ["passing", "vision", "technique", "first_touch", "dribbling", "decisions"],
-        ["flair", "crossing", "agility", "composure"]
-    ),
-    role!(
-        "wfd",
-        InPossession,
-        Wide,
-        45 / 23,
-        ["finishing", "off_the_ball", "dribbling", "pace", "acceleration", "first_touch"],
-        ["composure", "heading", "strength", "anticipation"]
-    ),
-    role!(
-        "cfd",
-        InPossession,
-        Striker,
-        11 / 23,
-        ["finishing", "off_the_ball", "first_touch", "composure", "heading", "anticipation"],
-        ["strength", "dribbling", "technique", "pace", "acceleration", "passing"]
-    ),
-    role!(
-        "dlf",
-        InPossession,
-        Striker,
-        10 / 23,
-        ["first_touch", "passing", "technique", "composure", "decisions", "vision"],
-        ["strength", "finishing", "off_the_ball", "teamwork", "anticipation"]
-    ),
-    role!(
-        "chf",
-        InPossession,
-        Striker,
-        31 / 23,
-        ["off_the_ball", "finishing", "dribbling", "acceleration", "work_rate", "first_touch"],
-        ["technique", "composure", "pace", "stamina"]
-    ),
-    role!(
-        "p",
-        InPossession,
-        Striker,
-        19 / 23,
-        ["finishing", "off_the_ball", "anticipation", "composure", "acceleration"],
-        ["first_touch", "heading", "pace", "agility"]
-    ),
+    role!("gk", InPossession, Goalkeeper, 0 / 21,
+        ["aerial_reach", "command_of_area", "communication", "handling", "reflexes", "concentration", "positioning",
+         "agility"],
+        ["kicking", "one_on_ones", "throwing", "anticipation", "decisions"]),
+    role!("bgk", InPossession, Goalkeeper, 12 / 22,
+        ["aerial_reach", "command_of_area", "communication", "handling", "kicking", "reflexes", "concentration",
+         "positioning", "agility"],
+        ["eccentricity", "one_on_ones", "passing", "throwing", "anticipation", "composure", "decisions"]),
+    role!("ngk", InPossession, Goalkeeper, 53 / 21,
+        ["aerial_reach", "command_of_area", "communication", "handling", "reflexes", "concentration", "positioning",
+         "agility"],
+        ["one_on_ones", "anticipation", "decisions"]),
+    role!("cb", InPossession, CentreBack, 1 / 21,
+        ["heading", "marking", "tackling", "anticipation", "positioning", "jumping_reach", "strength"],
+        ["aggression", "bravery", "composure", "concentration", "decisions", "pace"]),
+    role!("bcb", InPossession, CentreBack, 24 / 21,
+        ["heading", "marking", "passing", "tackling", "anticipation", "composure", "positioning", "jumping_reach",
+         "strength"],
+        ["first_touch", "technique", "aggression", "bravery", "concentration", "decisions", "vision", "pace"]),
+    role!("ncb", InPossession, CentreBack, 29 / 21,
+        ["heading", "marking", "tackling", "anticipation", "positioning", "jumping_reach", "strength"],
+        ["aggression", "bravery", "concentration", "pace"]),
+    role!("acb", InPossession, CentreBack, 14 / 21,
+        ["heading", "marking", "passing", "tackling", "technique", "anticipation", "composure", "decisions",
+         "positioning", "teamwork", "jumping_reach", "strength"],
+        ["dribbling", "first_touch", "aggression", "bravery", "concentration", "vision", "pace", "stamina"]),
+    role!("ocb", InPossession, CentreBack, 54 / 23,
+        ["crossing", "heading", "marking", "tackling", "anticipation", "work_rate", "jumping_reach", "pace", "stamina",
+         "strength"],
+        ["dribbling", "technique", "aggression", "bravery", "composure", "concentration", "decisions", "off_the_ball",
+         "positioning", "acceleration", "agility"]),
+    role!("fb", InPossession, FullBack, 2 / 22,
+        ["marking", "tackling", "anticipation", "concentration", "positioning", "teamwork", "acceleration"],
+        ["crossing", "dribbling", "passing", "technique", "decisions", "work_rate", "agility", "pace", "stamina"]),
+    role!("ifb", InPossession, FullBack, 52 / 21,
+        ["heading", "marking", "tackling", "anticipation", "positioning", "strength"],
+        ["dribbling", "aggression", "bravery", "composure", "concentration", "decisions", "work_rate", "acceleration",
+         "agility", "jumping_reach", "pace", "stamina"]),
+    role!("wb", InPossession, WingBack, 3 / 22,
+        ["crossing", "marking", "tackling", "teamwork", "work_rate", "acceleration", "pace", "stamina"],
+        ["dribbling", "first_touch", "passing", "technique", "anticipation", "concentration", "decisions",
+         "off_the_ball", "positioning", "agility", "balance"]),
+    role!("iwb", InPossession, WingBack, 44 / 21,
+        ["passing", "tackling", "anticipation", "composure", "decisions", "positioning", "teamwork", "acceleration"],
+        ["first_touch", "marking", "technique", "concentration", "work_rate", "agility", "pace", "stamina"]),
+    role!("pwb", InPossession, WingBack, 55 / 22,
+        ["first_touch", "passing", "tackling", "technique", "composure", "decisions", "teamwork", "vision",
+         "acceleration"],
+        ["crossing", "dribbling", "marking", "anticipation", "concentration", "off_the_ball", "positioning",
+         "work_rate", "agility", "pace", "stamina"]),
+    role!("awb", InPossession, WingBack, 38 / 23,
+        ["crossing", "dribbling", "technique", "off_the_ball", "teamwork", "work_rate", "acceleration", "agility",
+         "pace", "stamina"],
+        ["first_touch", "marking", "passing", "tackling", "anticipation", "decisions", "flair", "positioning",
+         "balance"]),
+    role!("dm", InPossession, DefensiveMidfield, 4 / 21,
+        ["tackling", "anticipation", "concentration", "positioning", "teamwork"],
+        ["first_touch", "marking", "passing", "aggression", "composure", "decisions", "work_rate", "stamina",
+         "strength"]),
+    role!("hb", InPossession, DefensiveMidfield, 35 / 21,
+        ["heading", "marking", "tackling", "anticipation", "concentration", "positioning", "teamwork", "jumping_reach",
+         "strength"],
+        ["first_touch", "passing", "aggression", "bravery", "composure", "decisions", "work_rate", "stamina"]),
+    role!("bbm", InPossession, DefensiveMidfield, 16 / 22,
+        ["passing", "tackling", "off_the_ball", "teamwork", "work_rate", "stamina"],
+        ["dribbling", "finishing", "first_touch", "long_shots", "technique", "aggression", "anticipation", "composure",
+         "decisions", "positioning", "acceleration", "balance", "pace", "strength"]),
+    role!("bbp", InPossession, DefensiveMidfield, 46 / 22,
+        ["first_touch", "passing", "technique", "composure", "decisions", "off_the_ball", "teamwork", "vision",
+         "work_rate", "stamina"],
+        ["dribbling", "long_shots", "marking", "tackling", "anticipation", "positioning", "acceleration", "agility",
+         "balance", "pace"]),
+    role!("cm", InPossession, CentralMidfield, 5 / 22,
+        ["first_touch", "passing", "tackling", "decisions", "teamwork"],
+        ["technique", "anticipation", "composure", "concentration", "off_the_ball", "positioning", "vision",
+         "work_rate", "stamina"]),
+    role!("dlp", InPossession, DefensiveMidfield, 15 / 22,
+        ["first_touch", "passing", "technique", "composure", "decisions", "teamwork", "vision"],
+        ["marking", "tackling", "anticipation", "concentration", "off_the_ball", "positioning", "work_rate", "balance",
+         "stamina"]),
+    role!("chm", InPossession, CentralMidfield, 56 / 23,
+        ["crossing", "first_touch", "passing", "technique", "composure", "off_the_ball", "work_rate", "acceleration"],
+        ["dribbling", "long_shots", "anticipation", "decisions", "flair", "vision", "agility", "pace", "stamina"]),
+    role!("wcm", InPossession, CentralMidfield, 48 / 22,
+        ["first_touch", "passing", "tackling", "decisions", "teamwork"],
+        ["crossing", "dribbling", "technique", "anticipation", "composure", "concentration", "off_the_ball",
+         "positioning", "vision", "work_rate", "agility", "stamina"]),
+    role!("ap", InPossession, CentralMidfield, 17 / 23,
+        ["first_touch", "passing", "technique", "composure", "decisions", "off_the_ball", "teamwork", "vision"],
+        ["crossing", "dribbling", "anticipation", "flair", "acceleration", "agility"]),
+    role!("am", InPossession, AttackingMidfield, 9 / 23,
+        ["first_touch", "long_shots", "passing", "technique", "composure", "flair", "off_the_ball"],
+        ["crossing", "dribbling", "finishing", "anticipation", "decisions", "vision", "acceleration", "agility"]),
+    role!("w", InPossession, Wide, 7 / 22,
+        ["crossing", "dribbling", "technique", "teamwork", "acceleration", "agility", "pace"],
+        ["first_touch", "passing", "anticipation", "flair", "off_the_ball", "work_rate", "balance", "stamina"]),
+    role!("if", InPossession, Wide, 27 / 23,
+        ["dribbling", "first_touch", "technique", "anticipation", "composure", "off_the_ball", "acceleration",
+         "agility"],
+        ["crossing", "finishing", "long_shots", "passing", "flair", "vision", "work_rate", "balance", "pace",
+         "stamina"]),
+    role!("iw", InPossession, Wide, 49 / 22,
+        ["dribbling", "first_touch", "technique", "composure", "teamwork", "acceleration", "agility"],
+        ["crossing", "long_shots", "passing", "anticipation", "flair", "off_the_ball", "vision", "work_rate", "balance",
+         "pace", "stamina"]),
+    role!("pw", InPossession, Wide, 43 / 22,
+        ["crossing", "dribbling", "first_touch", "passing", "technique", "composure", "decisions", "off_the_ball",
+         "teamwork", "vision", "acceleration"],
+        ["anticipation", "flair", "work_rate", "agility", "pace", "stamina"]),
+    role!("wfd", InPossession, Wide, 45 / 23,
+        ["dribbling", "first_touch", "technique", "anticipation", "off_the_ball", "acceleration", "agility", "pace"],
+        ["crossing", "finishing", "passing", "composure", "flair", "work_rate", "balance", "stamina"]),
+    role!("cfd", InPossession, Striker, 11 / 23,
+        ["finishing", "first_touch", "heading", "technique", "composure", "off_the_ball", "acceleration", "strength"],
+        ["dribbling", "passing", "anticipation", "decisions", "agility", "balance", "jumping_reach", "pace"]),
+    role!("dlf", InPossession, Striker, 10 / 23,
+        ["finishing", "first_touch", "technique", "composure", "off_the_ball", "strength"],
+        ["dribbling", "passing", "anticipation", "decisions", "teamwork", "vision", "balance"]),
+    role!("chf", InPossession, Striker, 31 / 23,
+        ["dribbling", "finishing", "first_touch", "technique", "composure", "off_the_ball", "work_rate",
+         "acceleration"],
+        ["crossing", "heading", "passing", "anticipation", "decisions", "agility", "balance", "pace", "stamina"]),
+    role!("p", InPossession, Striker, 19 / 23,
+        ["finishing", "heading", "anticipation", "composure", "concentration", "off_the_ball", "acceleration"],
+        ["first_touch", "technique", "decisions", "balance"]),
     // Read later on Windows (Steam build 26797085): the other roles of the tactics screen. Their key attributes are the
     // ones the game lists for the role, with none beyond them.
-    role!(
-        "wm",
-        InPossession,
-        Wide,
-        6 / 22,
-        ["crossing", "passing", "decisions", "technique", "teamwork", "work_rate", "stamina", "pace"],
-        []
-    ),
-    role!(
-        "wcb",
-        InPossession,
-        CentreBack,
-        51 / 21,
-        ["heading", "marking", "tackling", "anticipation", "positioning", "strength", "jumping_reach"],
-        []
-    ),
-    role!(
-        "tf",
-        InPossession,
-        Striker,
-        18 / 23,
-        ["finishing", "heading", "off_the_ball", "strength", "jumping_reach", "balance", "bravery", "aggression"],
-        []
-    ),
-    role!(
-        "fn",
-        InPossession,
-        Striker,
-        40 / 23,
-        ["dribbling", "off_the_ball", "passing", "vision", "decisions", "first_touch", "technique", "teamwork"],
-        []
-    ),
-    role!(
-        "ss",
-        InPossession,
-        AttackingMidfield,
-        41 / 23,
-        ["finishing", "off_the_ball", "anticipation", "first_touch", "acceleration", "composure"],
-        []
-    ),
-    role!(
-        "fr",
-        InPossession,
-        AttackingMidfield,
-        32 / 23,
-        ["dribbling", "long_shots", "off_the_ball", "passing", "vision", "first_touch", "technique", "flair"],
-        []
-    ),
-    role!(
-        "mp",
-        InPossession,
-        CentralMidfield,
-        57 / 22,
-        ["off_the_ball", "passing", "vision", "decisions", "first_touch", "technique", "teamwork", "composure"],
-        []
-    ),
+    role!("wm", InPossession, Wide, 6 / 22,
+        ["crossing", "passing", "technique", "decisions", "teamwork", "work_rate", "pace", "stamina"],
+        ["dribbling", "first_touch", "anticipation", "composure", "off_the_ball", "vision", "acceleration", "agility"]),
+    role!("wcb", InPossession, CentreBack, 51 / 21,
+        ["heading", "marking", "tackling", "anticipation", "positioning", "jumping_reach", "strength"],
+        ["dribbling", "aggression", "bravery", "composure", "concentration", "decisions", "work_rate", "acceleration",
+         "agility", "pace", "stamina"]),
+    role!("tf", InPossession, Striker, 18 / 23,
+        ["finishing", "heading", "aggression", "bravery", "composure", "off_the_ball", "balance", "jumping_reach",
+         "strength"],
+        ["first_touch", "anticipation", "decisions", "teamwork"]),
+    role!("fn", InPossession, Striker, 40 / 23,
+        ["dribbling", "first_touch", "passing", "technique", "composure", "decisions", "off_the_ball", "teamwork",
+         "vision", "acceleration"],
+        ["finishing", "anticipation", "flair", "agility", "balance"]),
+    role!("ss", InPossession, AttackingMidfield, 41 / 23,
+        ["finishing", "first_touch", "anticipation", "composure", "off_the_ball", "acceleration"],
+        ["dribbling", "long_shots", "passing", "technique", "concentration", "decisions", "work_rate", "agility",
+         "pace", "stamina"]),
+    role!("fr", InPossession, AttackingMidfield, 32 / 23,
+        ["dribbling", "first_touch", "long_shots", "passing", "technique", "composure", "flair", "off_the_ball",
+         "vision"],
+        ["crossing", "finishing", "anticipation", "decisions", "acceleration", "agility"]),
+    role!("mp", InPossession, CentralMidfield, 57 / 22,
+        ["first_touch", "passing", "technique", "composure", "decisions", "off_the_ball", "teamwork", "vision"],
+        ["dribbling", "tackling", "anticipation", "flair", "positioning", "work_rate", "agility", "stamina"]),
     // Out of possession.
-    role!(
-        "gk",
-        OutOfPossession,
-        Goalkeeper,
-        0 / 22,
-        ["handling", "reflexes", "positioning", "one_on_ones", "command_of_area", "concentration"],
-        ["aerial_reach", "communication", "decisions"]
-    ),
-    role!(
-        "sk",
-        OutOfPossession,
-        Goalkeeper,
-        1 / 23,
-        ["rushing_out", "one_on_ones", "reflexes", "handling", "command_of_area", "anticipation"],
-        ["acceleration", "composure", "decisions", "positioning"]
-    ),
-    role!(
-        "lhk",
-        OutOfPossession,
-        Goalkeeper,
-        2 / 21,
-        ["positioning", "reflexes", "handling", "concentration", "aerial_reach", "command_of_area"],
-        ["communication", "decisions"]
-    ),
-    role!(
-        "cb",
-        OutOfPossession,
-        CentreBack,
-        3 / 21,
-        ["marking", "tackling", "positioning", "heading", "jumping_reach", "concentration"],
-        ["strength", "anticipation", "bravery", "decisions"]
-    ),
-    role!(
-        "scb",
-        OutOfPossession,
-        CentreBack,
-        4 / 21,
-        ["tackling", "aggression", "anticipation", "bravery", "decisions", "strength"],
-        ["marking", "positioning", "acceleration", "pace"]
-    ),
-    role!(
-        "ccb",
-        OutOfPossession,
-        CentreBack,
-        5 / 21,
-        ["positioning", "anticipation", "concentration", "pace", "acceleration", "decisions"],
-        ["marking", "tackling", "composure"]
-    ),
-    role!(
-        "wcb",
-        OutOfPossession,
-        CentreBack,
-        6 / 21,
-        ["tackling", "marking", "pace", "positioning", "stamina", "work_rate"],
-        ["acceleration", "anticipation"]
-    ),
-    role!(
-        "fb",
-        OutOfPossession,
-        FullBack,
-        9 / 21,
-        ["tackling", "marking", "positioning", "concentration", "anticipation"],
-        ["pace", "teamwork", "work_rate"]
-    ),
-    role!(
-        "pfb",
-        OutOfPossession,
-        FullBack,
-        10 / 22,
-        ["work_rate", "stamina", "tackling", "aggression", "acceleration", "anticipation"],
-        ["pace", "teamwork", "bravery"]
-    ),
-    role!(
-        "hfb",
-        OutOfPossession,
-        FullBack,
-        11 / 21,
-        ["positioning", "marking", "tackling", "concentration", "decisions", "strength"],
-        ["heading", "anticipation"]
-    ),
-    role!(
-        "wb",
-        OutOfPossession,
-        WingBack,
-        12 / 21,
-        ["tackling", "work_rate", "stamina", "pace", "marking", "positioning"],
-        ["teamwork", "acceleration"]
-    ),
-    role!(
-        "hwb",
-        OutOfPossession,
-        WingBack,
-        14 / 21,
-        ["positioning", "tackling", "marking", "concentration", "stamina", "work_rate"],
-        ["anticipation", "teamwork"]
-    ),
-    role!(
-        "dm",
-        OutOfPossession,
-        DefensiveMidfield,
-        15 / 21,
-        ["tackling", "positioning", "anticipation", "marking", "concentration", "teamwork"],
-        ["work_rate", "strength", "decisions"]
-    ),
-    role!(
-        "ddm",
-        OutOfPossession,
-        DefensiveMidfield,
-        16 / 21,
-        ["positioning", "marking", "tackling", "heading", "strength", "concentration"],
-        ["anticipation", "jumping_reach", "bravery", "decisions"]
-    ),
-    role!(
-        "pdm",
-        OutOfPossession,
-        DefensiveMidfield,
-        17 / 22,
-        ["work_rate", "stamina", "tackling", "aggression", "acceleration", "anticipation"],
-        ["teamwork", "bravery", "pace", "strength"]
-    ),
-    role!(
-        "wdm",
-        OutOfPossession,
-        DefensiveMidfield,
-        19 / 21,
-        ["positioning", "tackling", "marking", "work_rate", "teamwork", "concentration"],
-        ["decisions", "stamina", "agility", "anticipation"]
-    ),
-    role!(
-        "cm",
-        OutOfPossession,
-        CentralMidfield,
-        20 / 22,
-        ["tackling", "work_rate", "stamina", "positioning", "teamwork", "anticipation"],
-        ["marking", "decisions"]
-    ),
-    role!(
-        "pcm",
-        OutOfPossession,
-        CentralMidfield,
-        27 / 23,
-        ["work_rate", "stamina", "aggression", "tackling", "acceleration", "teamwork"],
-        ["anticipation", "pace", "bravery"]
-    ),
-    role!(
-        "scm",
-        OutOfPossession,
-        CentralMidfield,
-        28 / 21,
-        ["positioning", "tackling", "marking", "anticipation", "concentration", "teamwork"],
-        ["decisions", "strength", "work_rate"]
-    ),
-    role!(
-        "oam",
-        OutOfPossession,
-        AttackingMidfield,
-        32 / 23,
-        ["off_the_ball", "anticipation", "acceleration", "pace", "first_touch", "composure"],
-        ["decisions", "finishing"]
-    ),
-    role!(
-        "wm",
-        OutOfPossession,
-        Wide,
-        35 / 22,
-        ["work_rate", "stamina", "teamwork", "positioning", "anticipation"],
-        ["tackling", "pace", "acceleration", "decisions"]
-    ),
-    role!(
-        "w",
-        OutOfPossession,
-        Wide,
-        38 / 22,
-        ["work_rate", "stamina", "teamwork", "positioning", "tackling"],
-        ["pace", "acceleration", "anticipation"]
-    ),
-    role!(
-        "tw",
-        OutOfPossession,
-        Wide,
-        39 / 21,
-        ["work_rate", "stamina", "tackling", "teamwork", "marking", "positioning"],
-        ["pace", "acceleration", "anticipation", "aggression"]
-    ),
-    role!(
-        "iow",
-        OutOfPossession,
-        Wide,
-        40 / 23,
-        ["off_the_ball", "acceleration", "pace", "anticipation", "composure", "first_touch"],
-        ["decisions", "dribbling"]
-    ),
-    role!(
-        "wow",
-        OutOfPossession,
-        Wide,
-        41 / 23,
-        ["off_the_ball", "pace", "acceleration", "anticipation", "first_touch", "composure"],
-        ["decisions", "dribbling", "concentration"]
-    ),
-    role!(
-        "cfd",
-        OutOfPossession,
-        Striker,
-        42 / 22,
-        ["work_rate", "teamwork", "stamina", "aggression", "anticipation"],
-        ["acceleration", "decisions"]
-    ),
-    role!(
-        "tcf",
-        OutOfPossession,
-        Striker,
-        43 / 21,
-        ["work_rate", "stamina", "teamwork", "tackling", "aggression", "positioning"],
-        ["anticipation", "pace", "acceleration"]
-    ),
-    role!(
-        "ocf",
-        OutOfPossession,
-        Striker,
-        44 / 23,
-        ["off_the_ball", "anticipation", "acceleration", "pace", "strength", "first_touch"],
-        ["composure", "finishing"]
-    ),
+    role!("gk", OutOfPossession, Goalkeeper, 0 / 22,
+        ["aerial_reach", "command_of_area", "communication", "handling", "reflexes", "concentration", "positioning",
+         "agility"],
+        ["one_on_ones", "rushing_out", "anticipation", "decisions"]),
+    role!("sk", OutOfPossession, Goalkeeper, 1 / 23,
+        ["aerial_reach", "command_of_area", "communication", "handling", "one_on_ones", "reflexes", "rushing_out",
+         "anticipation", "decisions", "agility"],
+        ["eccentricity", "concentration", "positioning", "acceleration"]),
+    role!("lhk", OutOfPossession, Goalkeeper, 2 / 21,
+        ["aerial_reach", "command_of_area", "communication", "handling", "reflexes", "concentration", "positioning",
+         "agility"],
+        ["one_on_ones", "anticipation", "decisions"]),
+    role!("cb", OutOfPossession, CentreBack, 3 / 21,
+        ["heading", "marking", "tackling", "anticipation", "positioning", "jumping_reach", "strength"],
+        ["aggression", "bravery", "composure", "concentration", "decisions", "pace"]),
+    role!("scb", OutOfPossession, CentreBack, 4 / 21,
+        ["heading", "marking", "tackling", "aggression", "anticipation", "bravery", "positioning", "jumping_reach",
+         "strength"],
+        ["concentration", "decisions", "pace"]),
+    role!("ccb", OutOfPossession, CentreBack, 5 / 21,
+        ["heading", "marking", "tackling", "anticipation", "concentration", "decisions", "positioning", "jumping_reach",
+         "pace", "strength"],
+        ["bravery", "acceleration"]),
+    role!("wcb", OutOfPossession, CentreBack, 6 / 21,
+        ["heading", "marking", "tackling", "anticipation", "positioning", "jumping_reach", "strength"],
+        ["aggression", "bravery", "concentration", "decisions", "acceleration", "agility", "pace"]),
+    role!("fb", OutOfPossession, FullBack, 9 / 21,
+        ["marking", "tackling", "anticipation", "positioning", "teamwork", "acceleration"],
+        ["aggression", "concentration", "decisions", "work_rate", "agility", "pace", "stamina"]),
+    role!("pfb", OutOfPossession, FullBack, 10 / 22,
+        ["marking", "tackling", "aggression", "anticipation", "positioning", "teamwork", "work_rate", "acceleration"],
+        ["bravery", "concentration", "decisions", "agility", "pace", "stamina"]),
+    role!("hfb", OutOfPossession, FullBack, 11 / 21,
+        ["marking", "tackling", "anticipation", "concentration", "decisions", "positioning", "acceleration"],
+        ["teamwork", "agility", "pace"]),
+    role!("wb", OutOfPossession, WingBack, 12 / 21,
+        ["marking", "tackling", "anticipation", "positioning", "teamwork", "acceleration", "stamina"],
+        ["aggression", "concentration", "decisions", "work_rate", "agility", "pace"]),
+    role!("hwb", OutOfPossession, WingBack, 14 / 21,
+        ["marking", "tackling", "anticipation", "concentration", "decisions", "positioning", "acceleration"],
+        ["teamwork", "agility", "pace", "stamina"]),
+    role!("dm", OutOfPossession, DefensiveMidfield, 15 / 21,
+        ["tackling", "anticipation", "decisions", "positioning", "teamwork", "work_rate"],
+        ["marking", "aggression", "concentration", "stamina", "strength"]),
+    role!("ddm", OutOfPossession, DefensiveMidfield, 16 / 21,
+        ["marking", "tackling", "anticipation", "concentration", "decisions", "positioning", "teamwork", "work_rate",
+         "jumping_reach", "strength"],
+        ["aggression", "stamina"]),
+    role!("pdm", OutOfPossession, DefensiveMidfield, 17 / 22,
+        ["tackling", "aggression", "anticipation", "decisions", "positioning", "teamwork", "work_rate", "stamina"],
+        ["marking", "concentration", "pace", "strength"]),
+    role!("wdm", OutOfPossession, DefensiveMidfield, 19 / 21,
+        ["marking", "tackling", "anticipation", "decisions", "positioning", "teamwork", "work_rate", "agility",
+         "stamina"],
+        ["aggression", "concentration", "pace", "strength"]),
+    role!("cm", OutOfPossession, CentralMidfield, 20 / 22,
+        ["tackling", "decisions", "teamwork", "work_rate"],
+        ["marking", "aggression", "anticipation", "concentration", "positioning", "stamina"]),
+    role!("pcm", OutOfPossession, CentralMidfield, 27 / 23,
+        ["tackling", "aggression", "anticipation", "decisions", "teamwork", "work_rate", "stamina"],
+        ["marking", "concentration", "positioning", "pace", "strength"]),
+    role!("scm", OutOfPossession, CentralMidfield, 28 / 21,
+        ["marking", "tackling", "concentration", "decisions", "positioning"],
+        ["anticipation", "teamwork", "work_rate", "stamina"]),
+    role!("oam", OutOfPossession, AttackingMidfield, 32 / 23,
+        ["anticipation", "concentration", "decisions", "off_the_ball", "teamwork", "balance"],
+        ["first_touch", "marking", "composure", "strength"]),
+    role!("wm", OutOfPossession, Wide, 35 / 22,
+        ["decisions", "teamwork", "work_rate", "acceleration"],
+        ["marking", "aggression", "anticipation", "off_the_ball", "agility", "pace", "stamina"]),
+    role!("w", OutOfPossession, Wide, 38 / 22,
+        ["anticipation", "decisions", "teamwork", "work_rate", "acceleration"],
+        ["marking", "aggression", "off_the_ball", "agility", "pace", "stamina"]),
+    role!("tw", OutOfPossession, Wide, 39 / 21,
+        ["aggression", "anticipation", "decisions", "teamwork", "work_rate", "acceleration", "stamina"],
+        ["marking", "tackling", "off_the_ball", "positioning", "agility", "pace"]),
+    role!("iow", OutOfPossession, Wide, 40 / 23,
+        ["anticipation", "concentration", "decisions", "off_the_ball", "teamwork", "balance"],
+        ["dribbling", "first_touch", "marking", "composure", "acceleration", "strength"]),
+    role!("wow", OutOfPossession, Wide, 41 / 23,
+        ["anticipation", "concentration", "decisions", "off_the_ball", "teamwork", "pace"],
+        ["dribbling", "first_touch", "marking", "composure", "acceleration", "agility"]),
+    role!("cfd", OutOfPossession, Striker, 42 / 22,
+        ["anticipation", "decisions", "work_rate"],
+        ["marking", "aggression", "off_the_ball", "teamwork", "stamina"]),
+    role!("tcf", OutOfPossession, Striker, 43 / 21,
+        ["aggression", "anticipation", "decisions", "teamwork", "work_rate", "stamina"],
+        ["marking", "off_the_ball", "positioning"]),
+    role!("ocf", OutOfPossession, Striker, 44 / 23,
+        ["anticipation", "concentration", "decisions", "off_the_ball", "teamwork", "balance"],
+        ["first_touch", "marking", "composure", "strength"]),
     // Read later on Windows, as above.
-    role!(
-        "twm",
-        OutOfPossession,
-        Wide,
-        36 / 21,
-        ["anticipation", "decisions", "teamwork", "work_rate", "acceleration", "stamina", "aggression"],
-        []
-    ),
-    role!(
-        "wowm",
-        OutOfPossession,
-        Wide,
-        37 / 23,
-        ["off_the_ball", "anticipation", "decisions", "teamwork", "pace", "concentration"],
-        []
-    ),
-    role!(
-        "wccm",
-        OutOfPossession,
-        CentralMidfield,
-        29 / 22,
-        ["marking", "tackling", "decisions", "teamwork", "work_rate", "stamina", "agility"],
-        []
-    ),
-    role!(
-        "sdm",
-        OutOfPossession,
-        DefensiveMidfield,
-        18 / 21,
-        ["marking", "tackling", "anticipation", "decisions", "positioning", "concentration"],
-        []
-    ),
-    role!(
-        "socf",
-        OutOfPossession,
-        Striker,
-        45 / 23,
-        ["off_the_ball", "anticipation", "decisions", "teamwork", "pace", "concentration"],
-        []
-    ),
-    role!("am", OutOfPossession, AttackingMidfield, 30 / 22, ["anticipation", "decisions", "work_rate"], []),
-    role!(
-        "tam",
-        OutOfPossession,
-        AttackingMidfield,
-        31 / 21,
-        ["anticipation", "decisions", "teamwork", "work_rate", "stamina", "aggression"],
-        []
-    ),
-    role!(
-        "prwb",
-        OutOfPossession,
-        WingBack,
-        13 / 22,
-        ["marking", "tackling", "anticipation", "positioning", "teamwork", "work_rate", "acceleration", "stamina"],
-        []
-    ),
-    role!(
-        "swcb",
-        OutOfPossession,
-        CentreBack,
-        7 / 21,
-        ["heading", "marking", "tackling", "anticipation", "positioning", "strength", "jumping_reach", "bravery"],
-        []
-    ),
-    role!(
-        "cwcb",
-        OutOfPossession,
-        CentreBack,
-        8 / 21,
-        ["heading", "marking", "tackling", "anticipation", "decisions", "positioning", "strength", "pace"],
-        []
-    ),
+    role!("twm", OutOfPossession, Wide, 36 / 21,
+        ["aggression", "anticipation", "decisions", "teamwork", "work_rate", "acceleration", "stamina"],
+        ["marking", "tackling", "off_the_ball", "positioning", "agility", "pace"]),
+    role!("wowm", OutOfPossession, Wide, 37 / 23,
+        ["anticipation", "concentration", "decisions", "off_the_ball", "teamwork", "pace"],
+        ["dribbling", "first_touch", "marking", "composure", "acceleration", "agility"]),
+    role!("wccm", OutOfPossession, CentralMidfield, 29 / 22,
+        ["marking", "tackling", "decisions", "teamwork", "work_rate", "agility", "stamina"],
+        ["aggression", "anticipation", "concentration", "positioning", "pace"]),
+    role!("sdm", OutOfPossession, DefensiveMidfield, 18 / 21,
+        ["marking", "tackling", "anticipation", "concentration", "decisions", "positioning"],
+        ["teamwork", "work_rate", "stamina", "strength"]),
+    role!("socf", OutOfPossession, Striker, 45 / 23,
+        ["anticipation", "concentration", "decisions", "off_the_ball", "teamwork", "pace"],
+        ["first_touch", "marking", "composure", "acceleration"]),
+    role!("soam", OutOfPossession, AttackingMidfield, 33 / 23,
+        ["anticipation", "concentration", "decisions", "off_the_ball", "teamwork", "pace"],
+        ["first_touch", "marking", "composure", "acceleration"]),
+    role!("am", OutOfPossession, AttackingMidfield, 30 / 22,
+        ["anticipation", "decisions", "work_rate"],
+        ["marking", "aggression", "off_the_ball", "teamwork", "stamina"]),
+    role!("tam", OutOfPossession, AttackingMidfield, 31 / 21,
+        ["aggression", "anticipation", "decisions", "teamwork", "work_rate", "stamina"],
+        ["marking", "off_the_ball", "positioning"]),
+    role!("prwb", OutOfPossession, WingBack, 13 / 22,
+        ["marking", "tackling", "aggression", "anticipation", "positioning", "teamwork", "work_rate", "acceleration",
+         "stamina"],
+        ["bravery", "concentration", "decisions", "agility", "pace"]),
+    role!("swcb", OutOfPossession, CentreBack, 7 / 21,
+        ["heading", "marking", "tackling", "aggression", "anticipation", "bravery", "positioning", "jumping_reach",
+         "strength"],
+        ["concentration", "decisions", "acceleration", "agility", "pace"]),
+    role!("cwcb", OutOfPossession, CentreBack, 8 / 21,
+        ["heading", "marking", "tackling", "anticipation", "concentration", "decisions", "positioning", "jumping_reach",
+         "pace", "strength"],
+        ["bravery", "acceleration", "agility"]),
 ];
 
 /// The role with this mask in `phase`.
@@ -2064,9 +1732,11 @@ mod tests {
         assert_eq!(role_of_mask(Phase::InPossession, 0x8000000200000).map(|r| r.key), Some("wcb"));
         assert_eq!(role_of_mask(Phase::OutOfPossession, 0x200000800000).map(|r| r.key), Some("socf"));
         assert_eq!(role_of_mask(Phase::OutOfPossession, 0x200100).map(|r| r.key), Some("cwcb"));
-        // Every role the game offers has one: 78, 40 with the ball and 38 without it.
+        // Read in two of the game's own tactics, at an attacking midfielder's place.
+        assert_eq!(role_of_mask(Phase::OutOfPossession, 0x200800000).map(|r| r.key), Some("soam"));
+        // Every role the game offers has one: 79, 40 with the ball and 39 without it.
         assert_eq!(ROLES.iter().filter(|r| r.phase == Phase::InPossession).count(), 40);
-        assert_eq!(ROLES.iter().filter(|r| r.phase == Phase::OutOfPossession).count(), 38);
+        assert_eq!(ROLES.iter().filter(|r| r.phase == Phase::OutOfPossession).count(), 39);
     }
 
     #[test]
@@ -2077,6 +1747,31 @@ mod tests {
                 assert!(keys.contains(key), "{}: {key}", role.key);
             }
         }
+    }
+
+    #[test]
+    fn every_role_marks_attributes_of_both_kinds_once() {
+        for role in ROLES {
+            assert!(!role.key_attributes.is_empty() && !role.other_attributes.is_empty(), "{}", role.key);
+            let marked: Vec<&str> = role.key_attributes.iter().chain(role.other_attributes).copied().collect();
+            for (i, key) in marked.iter().enumerate() {
+                assert!(!marked[i + 1..].contains(key), "{} {:?}: {key} twice", role.key, role.phase);
+            }
+        }
+    }
+
+    #[test]
+    fn roles_mark_what_the_game_marks() {
+        // Two of them as the profile of the game shows them (0.9.2701.0).
+        let forward = role(Phase::OutOfPossession, "cfd").expect("cfd");
+        assert_eq!(forward.key_attributes, ["anticipation", "decisions", "work_rate"]);
+        assert_eq!(forward.other_attributes, ["marking", "aggression", "off_the_ball", "teamwork", "stamina"]);
+        let poacher = role(Phase::InPossession, "p").expect("p");
+        assert_eq!(
+            poacher.key_attributes,
+            ["finishing", "heading", "anticipation", "composure", "concentration", "off_the_ball", "acceleration"]
+        );
+        assert_eq!(poacher.other_attributes, ["first_touch", "technique", "decisions", "balance"]);
     }
 
     #[test]
@@ -2234,16 +1929,16 @@ mod tests {
             .collect();
         assert_eq!(fits.iter().map(|f| (f.key, f.phase)).collect::<Vec<_>>(), expected);
 
-        // fb with the ball: five key attributes of 16 weigh 3 each, five others of 10 weigh 1 each:
-        // (15 × 16 + 5 × 10) / 20 = 14.5, and 14.5 × 0.88 (a rating of 14) = 12.76.
+        // fb with the ball: seven key attributes, four of 16 and three of 10, weigh 3 each; nine others, crossing of 16
+        // and eight of 10, weigh 1 each: (3 × 94 + 96) / 30 = 12.6, and 12.6 × 0.88 (a rating of 14) = 11.09.
         let fb = fits.iter().find(|f| f.key == "fb" && f.phase == Phase::InPossession).expect("fb");
-        assert_eq!((fb.rating, fb.fit), (14.5, 12.8));
-        assert_eq!(fb.attributes.len(), 10);
-        assert_eq!(fb.attributes[0], RoleAttribute { key: "tackling", value: 16, weight: 3 });
-        assert_eq!(fb.attributes[5], RoleAttribute { key: "concentration", value: 10, weight: 1 });
-        // Without it: concentration (10) is a key attribute, three others of 10: (3 × 74 + 3 × 10) / 18 = 14.
+        assert_eq!((fb.rating, fb.fit), (12.6, 11.1));
+        assert_eq!(fb.attributes.len(), 16);
+        assert_eq!(fb.attributes[1], RoleAttribute { key: "tackling", value: 16, weight: 3 });
+        assert_eq!(fb.attributes[7], RoleAttribute { key: "crossing", value: 16, weight: 1 });
+        // Without it: six key attributes, four of 16 and two of 10, and seven others of 10: (3 × 84 + 70) / 25 = 12.88.
         let fb = fits.iter().find(|f| f.key == "fb" && f.phase == Phase::OutOfPossession).expect("fb");
-        assert_eq!((fb.rating, fb.fit), (14.0, 12.3));
+        assert_eq!((fb.rating, fb.fit), (12.9, 11.3));
 
         // A goalkeeper gets only the goalkeeper's roles; a player rated below 10 everywhere, none.
         player.position_ratings[GK] = 20;

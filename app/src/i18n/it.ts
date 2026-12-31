@@ -4703,6 +4703,7 @@ export const it: Strings = {
       wccm: "Interno di copertura in fascia",
       sdm: "Mediano di interdizione",
       socf: "Centravanti di movimento",
+      soam: "Trequartista di movimento",
       tam: "Trequartista di copertura",
       prwb: "Esterno di gamba",
       swcb: "Braccetto di anticipo",
@@ -6143,6 +6144,13 @@ export const it: Strings = {
     frozen: "Congelato",
     frozenParts: { attributes: "Attributi", fitness: "Energia e forma", positions: "Ruoli" },
     noHistory: "Qui non è ancora stato cambiato nulla con l'editor",
+    roleMarks: {
+      roleIn: (phase: string) => `Ruolo · ${phase}`,
+      none: "Nessun ruolo",
+      others: (phase: string) => `Altri ruoli · ${phase}`,
+      key: "Fondamentali",
+      preferable: "Preferibili",
+    },
     roleFit: {
       title: "Idoneità al ruolo",
       showAll: (n: number) => `Mostra tutti (${format(n)})`,

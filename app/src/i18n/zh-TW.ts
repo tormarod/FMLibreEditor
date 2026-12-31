@@ -4886,6 +4886,7 @@ export const zhTW: Strings = {
       wccm: "邊路補位型中場",
       sdm: "屏障型防守中場",
       socf: "拉邊支點中鋒",
+      soam: "拉邊支點進攻中場",
       tam: "回追型進攻中場",
       prwb: "壓迫型翼衛",
       swcb: "阻截型邊中後衛",
@@ -6285,6 +6286,13 @@ export const zhTW: Strings = {
     frozen: "已凍結",
     frozenParts: { attributes: "屬性", fitness: "體能與比賽敏銳度", positions: "位置能力" },
     noHistory: "尚未用編輯器在此做出任何變更",
+    roleMarks: {
+      roleIn: (phase: string) => `角色 · ${phase}`,
+      none: "未選擇角色",
+      others: (phase: string) => `其他角色 · ${phase}`,
+      key: "關鍵屬性",
+      preferable: "優勢屬性",
+    },
     roleFit: {
       title: "角色適合度",
       showAll: (n: number) => `顯示全部 (${format(n)})`,

@@ -4920,6 +4920,7 @@ export const ptBR: Strings = {
       wccm: "Meio-campista de Cobertura Aberto",
       sdm: "Volante de Proteção",
       socf: "Centroavante de Referência Infiltrado",
+      soam: "Meia Atacante de Referência Infiltrado",
       tam: "Meia Atacante de Acompanhamento",
       prwb: "Ala de Pressão",
       swcb: "Zagueiro Aberto de Contenção",
@@ -6370,6 +6371,13 @@ export const ptBR: Strings = {
     frozen: "Congelado",
     frozenParts: { attributes: "Atributos", fitness: "Energia e ritmo de jogo", positions: "Posições" },
     noHistory: "Nada foi alterado aqui com o editor ainda",
+    roleMarks: {
+      roleIn: (phase: string) => `Função · ${phase}`,
+      none: "Nenhuma função",
+      others: (phase: string) => `Outras funções · ${phase}`,
+      key: "Chave",
+      preferable: "Preferível",
+    },
     roleFit: {
       title: "Encaixe na função",
       showAll: (n: number) => `Mostrar tudo (${format(n)})`,

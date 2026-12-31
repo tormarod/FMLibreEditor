@@ -3123,7 +3123,7 @@ export interface Role {
   key: string;
   phase: Phase;
   line: Line;
-  /** The attributes it leans on most (weighed three times), and those that help. */
+  /** The attributes the game marks as Key for it (weighed three times here), and the ones it marks as Preferable. */
   keyAttributes: string[];
   otherAttributes: string[];
 }

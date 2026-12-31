@@ -4597,6 +4597,7 @@ export const tr: Strings = {
       wccm: "Geniş Bölgede Oynayan Merkez Orta Saha",
       sdm: "Karşılayıcı Defansif Orta Saha",
       socf: "Hareketli Forvet",
+      soam: "Hareketli Ofansif Orta Saha",
       tam: "Takipçi Ofansif Orta Saha",
       prwb: "Presçi Kanat Bek",
       swcb: "Dar Alanda Oynayan Stoper",
@@ -6004,6 +6005,13 @@ export const tr: Strings = {
     frozen: "Dondurulan",
     frozenParts: { attributes: "Özellikler", fitness: "Enerji ve maç kondisyonu", positions: "Pozisyonlar" },
     noHistory: "Burada editörle henüz hiçbir şey değiştirilmedi",
+    roleMarks: {
+      roleIn: (phase: string) => `Rol · ${phase}`,
+      none: "Rol seçili değil",
+      others: (phase: string) => `Diğer roller · ${phase}`,
+      key: "Öne çıkan",
+      preferable: "Tercih edilebilir",
+    },
     roleFit: {
       title: "Rol uyumu",
       showAll: (n: number) => `Tümünü göster (${format(n)})`,

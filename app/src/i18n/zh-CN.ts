@@ -4896,6 +4896,7 @@ export const zhCN: Strings = {
       wccm: "边路补位型中前卫",
       sdm: "屏障型后腰",
       socf: "游走支点中锋",
+      soam: "游走支点前腰",
       tam: "回追型前腰",
       prwb: "压迫型边翼卫",
       swcb: "阻截型边中后卫",
@@ -6295,6 +6296,13 @@ export const zhCN: Strings = {
     frozen: "已锁定",
     frozenParts: { attributes: "属性", fitness: "体能与比赛状态", positions: "位置能力" },
     noHistory: "尚未用编辑器在此更改任何内容",
+    roleMarks: {
+      roleIn: (phase: string) => `职责 · ${phase}`,
+      none: "未选择职责",
+      others: (phase: string) => `其他职责 · ${phase}`,
+      key: "关键属性",
+      preferable: "优势属性",
+    },
     roleFit: {
       title: "职责适配度",
       showAll: (n: number) => `显示全部 (${format(n)})`,

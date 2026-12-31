@@ -4551,6 +4551,7 @@ export const ko: Strings = {
       wccm: "와이드 커버링 중앙 미드필더",
       sdm: "스크리닝 수비형 미드필더",
       socf: "분리 지향 센터 포워드",
+      soam: "분리 지향 공격형 미드필더",
       tam: "추적형 공격형 미드필더",
       prwb: "압박형 윙백",
       swcb: "스토핑 와이드 센터백",
@@ -5950,6 +5951,13 @@ export const ko: Strings = {
     frozen: "고정됨",
     frozenParts: { attributes: "능력치", fitness: "컨디션 및 경기력", positions: "포지션" },
     noHistory: "아직 에디터로 여기에서 바꾼 것이 없습니다",
+    roleMarks: {
+      roleIn: (phase: string) => `역할 · ${phase}`,
+      none: "역할 없음",
+      others: (phase: string) => `다른 역할 · ${phase}`,
+      key: "중요",
+      preferable: "선호",
+    },
     roleFit: {
       title: "역할 적합도",
       showAll: (n: number) => `모두 보기 (${format(n)})`,

@@ -262,8 +262,8 @@ const PLAYER_TABS = [
 
 /**
  * The tabs of the profile `profile` of the player `player`, and History, which lists what the editor wrote for him and
- * nothing else (nothing, when it has written nothing), and Role fit in Tactics. The profile is left on its Overview,
- * which the next one opens on.
+ * nothing else (nothing, when it has written nothing), the marks of a role in Attributes, and Role fit in Tactics. The
+ * profile is left on its Overview, which the next one opens on.
  */
 async function profileTabs(app, report, profile, player, readsSeasons) {
   const tabs = `[...${profile}.querySelectorAll(".profile-tabs [role=tab]")]`;
@@ -279,8 +279,53 @@ async function profileTabs(app, report, profile, player, readsSeasons) {
   const empty = await app.js(`!!${history}.querySelector(":scope > .note")`);
   report.check("History is empty for him or lists only his changes",
     shown === his.length && empty === (his.length === 0), `${shown} rows, ${his.length} changes of his in the log`);
+  await roleMarks(app, report, profile, player);
   await roleFit(app, report, profile, player);
   await app.profileTab("Overview");
+}
+
+/**
+ * The marks of a role among the attributes of the player `player`, in his profile `profile`: the role picked by itself
+ * fits him no worse than any other with the ball, and its rows are marked, as many as `tactic_roles` gives it of each
+ * kind; every role is there to pick; and without a role no row is marked. Leaves the role as it was. Writes nothing.
+ */
+async function roleMarks(app, report, profile, player) {
+  const fits = await app.must("role_fit", { uid: player.uid });
+  const roles = await app.must("tactic_roles");
+  const idOf = (role) => `${role.phase}:${role.key}`;
+  await app.profileTab("Attributes");
+  const panel = `${profile}.querySelector("[role=tabpanel]:not([hidden])")`;
+  const select = `${panel}?.querySelector("select[name=role]")`;
+  const marked = `["key", "preferable"].map((kind) => ${panel}.querySelectorAll(\`.stat.role-\${kind} .role-mark\`).length)`;
+  await app.waitFor(`${select}?.value`, "a role picked by itself", 15000).catch(() => {});
+  const picked = await app.js(`${select}?.value ?? ""`);
+  const role = roles.find((one) => idOf(one) === picked);
+  // A goalkeeper is offered the roles of one, anyone else all the others.
+  const his = (one) => (one.line === "goalkeeper") === (role?.line === "goalkeeper");
+  const best = Math.max(...fits.filter((fit) => fit.phase === "inPossession" && his(fit)).map((fit) => fit.fit));
+  const fit = fits.find((one) => one.phase === "inPossession" && idOf(one) === picked)?.fit;
+  report.check("the Attributes tab picks his best role with the ball", fit === best,
+    `${picked || "none"}: ${fit ?? "no fit"} (best given ${best})`);
+  if (!role) {
+    return;
+  }
+  const given = [role.keyAttributes.length, role.otherAttributes.length];
+  const shown = await app.js(marked);
+  report.check("the rows marked are the key and the preferable attributes of that role",
+    shown.join() === given.join(), `${shown.join(" and ")} marked, ${given.join(" and ")} given`);
+  const offered = await app.js(`[...${select}.options].filter((option) => option.value).length`);
+  const all = roles.filter(his).length;
+  report.check("every role is there to pick", offered === all, `${offered} offered, ${all} given`);
+  await app.shot("connect-role-marks");
+
+  await app.setInput(select, "");
+  await app.waitFor(`${marked}.join() === "0,0"`, "the marks to go").catch(() => {});
+  const none = await app.js(marked);
+  await app.setInput(select, picked);
+  await app.waitFor(`${marked}.join() === "${given.join()}"`, "the marks again").catch(() => {});
+  const again = await app.js(marked);
+  report.check("No role takes the marks away, and the role picked again brings them back",
+    none.join() === "0,0" && again.join() === given.join(), `${none.join(" and ")}, then ${again.join(" and ")}`);
 }
 
 /**

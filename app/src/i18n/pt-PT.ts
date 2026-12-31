@@ -4918,6 +4918,7 @@ export const ptPT: Strings = {
       wccm: "Médio de Cobertura Lateral",
       sdm: "Médio Defensivo de Proteção",
       socf: "Avançado de Desmarcação",
+      soam: "Médio Ofensivo de Ligação",
       tam: "Médio Ofensivo Esforçado",
       prwb: "Ala Trabalhador",
       swcb: "Central Aberto de Antecipação",
@@ -6367,6 +6368,13 @@ export const ptPT: Strings = {
     frozen: "Congelado",
     frozenParts: { attributes: "Atributos", fitness: "Energia e ritmo de jogo", positions: "Posições" },
     noHistory: "Ainda nada foi alterado aqui com o editor",
+    roleMarks: {
+      roleIn: (phase: string) => `Função · ${phase}`,
+      none: "Nenhuma função",
+      others: (phase: string) => `Outras funções · ${phase}`,
+      key: "Chave",
+      preferable: "Preferível",
+    },
     roleFit: {
       title: "Encaixe na função",
       showAll: (n: number) => `Mostrar tudo (${format(n)})`,

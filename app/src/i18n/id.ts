@@ -4523,6 +4523,7 @@ export const id: Strings = {
       wccm: "Wide Covering Central Midfielder",
       sdm: "Screening Defensive Midfielder",
       socf: "Splitting Outlet Centre Forward",
+      soam: "Splitting Outlet Attacking Midfielder",
       tam: "Tracking Attacking Midfielder",
       prwb: "Pressing Wing-Back",
       swcb: "Stopping Wide Centre-Back",
@@ -5948,6 +5949,13 @@ export const id: Strings = {
     frozen: "Dibekukan",
     frozenParts: { attributes: "Atribut", fitness: "Energi dan ketajaman", positions: "Posisi" },
     noHistory: "Belum ada yang diubah di sini dengan editor",
+    roleMarks: {
+      roleIn: (phase: string) => `Peran · ${phase}`,
+      none: "Tanpa peran",
+      others: (phase: string) => `Peran lain · ${phase}`,
+      key: "Kunci",
+      preferable: "Lebih disukai",
+    },
     roleFit: {
       title: "Kecocokan peran",
       showAll: (n: number) => `Tampilkan semua (${format(n)})`,
