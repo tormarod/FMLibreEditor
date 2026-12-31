@@ -21,11 +21,13 @@ import type {
   ExportFormat,
   GraphicsCounts,
   MassPreview,
+  MatchKind,
   OpportunityKind,
   PlayerSort,
   SessionChoice,
   SquadSort,
   StaffSort,
+  StatGroup,
   Storefront,
 } from "../types";
 import type { OperationKind } from "../massDraft";
@@ -155,6 +157,40 @@ const errors: ErrorTexts = {
     `A condition on ${p.field === "age" ? "age" : field(p.field)} needs a least or a most value, the least first.`,
   "template.tooLong": (p) => `A template holds up to ${p.steps} changes and ${p.conditions} conditions.`,
   "template.none": (p) => `There is no template called ${p.name}.`,
+  "package.files": (p) => `The packages could not be read or saved: ${p.reason}`,
+  "package.full": () => "There is no room for another package. Delete one first.",
+  "package.taken": (p) => `There is a package called ${p.name} already.`,
+  "package.name": () => "Give the package a name.",
+  "package.none": (p) => `There is no package called ${p.name}.`,
+  "package.outOfDate": () => "This preview is out of date. Open the package again.",
+  "package.nothing": () => "None of these changes can be in a package: it holds values and squad rules.",
+  "package.notOne": () => "This is not a package of FMLibreEditor.",
+  "package.unknownPart": (p) =>
+    `This version does not know “${p.part}” in the package. It may be from a later version.`,
+  "package.part": (p) => `Part ${p.number} of the package cannot be read.`,
+  "package.empty": () => "The package has nothing in it.",
+  "package.noPlace": () => "Pick where the scenario is for.",
+  "package.amount": (p) => `Enter a number from ${p.min} to ${p.max}.`,
+  "package.tooLong": (p) => `A package holds up to ${p.parts} parts and ${p.named} people and clubs by name.`,
+  "package.tooMany": (p) => `Part ${p.number} of the package is for ${p.count} at once. The most is ${p.limit}.`,
+  "rule.unavailable": () => "The editor cannot change squad rules in this version of the game.",
+  "automation.noName": () => "Give the automation a name.",
+  "automation.noSteps": () => "Pick what to do for the team.",
+  "automation.past": () => "That day is over in the game.",
+  "automation.number": (p) => `Pick a number from ${p.min} to ${p.max}.`,
+  "automation.full": (p) => `A career has up to ${p.limit} automations. Delete one first.`,
+  "automation.none": () => "This automation is gone.",
+  "automation.noClub": () => "None of the save's managers runs a club.",
+  "automation.tooMany": (p) => `It would be for ${p.count} at once. The most is ${p.limit}.`,
+  "automation.files": (p) => `The automations could not be saved: ${p.reason}`,
+  "automation.noCareer": () => "Automations are kept for a career, and this save has no manager.",
+  "automation.noDate": () => "The editor cannot read the game's date.",
+  "guard.closed": () => "Your realistic career keeps changes of this kind closed.",
+  "guard.hidden": () => "Your realistic career hides this value, so it cannot be changed.",
+  "realistic.noForecast": () => "Your realistic career hides what a forecast is made from.",
+  "realistic.unknown": () => "Your scouts do not know this player well enough yet.",
+  "realistic.files": (p) => `The rules could not be saved: ${p.reason}`,
+  "career.none": () => "This save has no manager.",
   "recipe.outOfDate": () => "This preview is out of date. Open it again.",
   "freezer.limits": (p) =>
     `The limits must be in order and between ${p.min} and ${p.max}.`,
@@ -260,6 +296,7 @@ const errors: ErrorTexts = {
   "scout.noTactic": (p) => `Could not read the tactic of ${p.club} from the game.`,
   "scout.notPlaced": () => "The player is not in a slot of the tactic.",
   "scouting.noTactic": () => "The game has no tactic for this team.",
+  "season.unavailable": () => "The players' statistics cannot be read on this version of the game.",
   "scout.ownPlayer": (p) => `${p.name} is at your club already.`,
   "watch.noList": () => "That watch list no longer exists.",
   "watch.noName": () => "Give the list a name.",
@@ -687,6 +724,8 @@ export const en = {
     club: "Club",
     // Healing a player, which the change log keeps as a change of his injuries.
     injuries: "Injuries",
+    // Removing recurring injuries, which the change log keeps as a change of them.
+    recurring_injuries: "Recurring injuries",
     // Setting a player's cohesion with his club, which the change log keeps as a change of it.
     cohesion: "Cohesion",
     tactics: "Tactical familiarity",
@@ -998,6 +1037,10 @@ export const en = {
     /** Heals every injury of the player at once. */
     heal: "Heal",
     healTitle: "Heal every injury of this player in the game",
+    noRecurringInjuries: "No recurring injuries",
+    /** Removes every recurring injury of the player at once. */
+    removeRecurring: "Remove",
+    removeRecurringTitle: "Remove every recurring injury of this player in the game",
     noBans: "No bans",
     /** A ban: how many matches the player still has to miss, and under it when it began. */
     banMatches: (matches: number) => (matches === 1 ? "1 match" : `${format(matches)} matches`),
@@ -2707,6 +2750,9 @@ export const en = {
     healed: (count: number) => (count === 1 ? "Healed 1 injury" : `Healed ${format(count)} injuries`),
     /** The same for lifting bans: `count` is how many bans the player had. */
     lifted: (count: number) => (count === 1 ? "Lifted 1 ban" : `Lifted ${format(count)} bans`),
+    /** The same for removing recurring injuries. */
+    recurringRemoved: (count: number) =>
+      count === 1 ? "Removed 1 recurring injury" : `Removed ${format(count)} recurring injuries`,
     /** What keeping a player from retiring changed: the date he was to retire on, or none when only his traits changed. */
     keptPlaying: (date: string | null) => (date === null ? "Will play on" : `Retirement on ${date} prevented`),
     /** The line beside the title; `undone` of the `total` changes were undone. */
@@ -2813,9 +2859,16 @@ export const en = {
     mark: "Mark",
     markPlaceholder: "Name of the mark",
     addMark: "Add",
-    /** While changes are picked: the button that saves them as a template, its form's box and button, and the outcome. */
-    saveTemplate: "Save as template",
-    saveTemplateTitle: (menu: string) => `Keeps these values to write to others, from ${menu} in a profile.`,
+    /** While changes are picked: the button that saves them, the form's box, and its two buttons with their hover texts. */
+    saveAs: "Save as…",
+    saveName: "Name",
+    asTemplate: "Template",
+    asTemplateTitle: "These values, to give to anyone",
+    asPackage: "Package",
+    asPackageTitle: "These changes, for the same people and clubs in any career",
+    /** The tag of the changes a package wrote, in place of "Mass edit". */
+    packageTag: "Package",
+    /** The mass edit's own box and button for a template's name, and the outcome of either. */
     templatePlaceholder: "Name of the template",
     saveTemplateButton: "Save",
     templateSaved: (name: string) => `Saved as "${name}"`,
@@ -4347,6 +4400,7 @@ export const en = {
       planner: "Transfer planner",
       recommend: "Transfer advice",
       opportunities: "Opportunities",
+      performers: "Value for money",
       similar: "Similar players",
       agreed: "Future transfers",
       tactic: "Best XI",
@@ -4689,6 +4743,45 @@ export const en = {
       emptyWonderkids: "No wonderkids with these filters.",
       better: "Better than your no. 1 here",
       columns: { position: "Pos", why: "Why" },
+    },
+    /** "Value for money": the players who play best this season for what they cost, or for what they earn. */
+    performers: {
+      league: "League",
+      leagues: {
+        level: "My league's level and up",
+        own: "My league",
+        all: "All leagues",
+      },
+      maxValue: "Max value",
+      orders: {
+        price: "Best for their value",
+        wage: "Best for their wage",
+        performance: "Best performers",
+      },
+      how: {
+        label: "How is this worked out?",
+        note:
+          "Each player is placed, out of 100, among those at his position in his league who played enough: by how he plays (match rating and key figures), by his value and by his wage. The gap decides.",
+      },
+      columns: {
+        strengths: "Best at",
+        againstValue: "Plays / worth",
+        againstWage: "Plays / paid",
+      },
+      gap: {
+        label: "What is this?",
+        value: "Dot: how he plays. Ring: what he is worth. Out of 100, among those at his position in his league.",
+        wage: "Dot: how he plays. Ring: what he earns. Out of 100, among those at his position in his league.",
+      },
+      gapIs: (performance: number, cost: number | null, byWage: boolean) =>
+        cost === null
+          ? `Plays better than ${format(performance)} of 100`
+          : byWage
+            ? `Plays better than ${format(performance)} of 100, earns more than ${format(cost)}`
+            : `Plays better than ${format(performance)} of 100, worth more than ${format(cost)}`,
+      matches: (count: number) => (count === 1 ? "1 match" : `${format(count)} matches`),
+      empty: "Nobody with these filters.",
+      note: "The figures are the game's; how well a player plays is the editor's estimate.",
     },
     similar: {
       intro: "Pick a player to find others like him: their attributes are compared where his position needs them.",
@@ -5101,7 +5194,8 @@ export const en = {
       andMore: (count: number) => `and ${format(count)} more`,
       /**
        * The kinds of notices. `one` tells of a single player, whose name stands under it; `many` of several, the
-       * amounts beside their names. Amounts are written out: days, a percentage, points of CA, a potential.
+       * amounts beside their names. Amounts are written out: days, a percentage, points of CA, a potential, which is
+       * empty where the user is not shown it.
        */
       kinds: {
         contracts: {
@@ -5130,8 +5224,12 @@ export const en = {
           amount: () => "free agent",
         },
         youth: {
-          one: (potential: string) => `A new player with ${potential} PA from your academy`,
-          many: (count: string, best: string) => `${count} new players from your academy, the best with ${best} PA`,
+          one: (potential: string) =>
+            potential === "" ? "A new player from your academy" : `A new player with ${potential} PA from your academy`,
+          many: (count: string, best: string) =>
+            best === ""
+              ? `${count} new players from your academy`
+              : `${count} new players from your academy, the best with ${best} PA`,
           amount: (potential: string) => `${potential} PA`,
         },
         newgens: {
@@ -5224,6 +5322,7 @@ export const en = {
       wccm: "Wide Covering Central Midfielder",
       sdm: "Screening Defensive Midfielder",
       socf: "Splitting Outlet Centre Forward",
+      soam: "Splitting Outlet Attacking Midfielder",
       tam: "Tracking Attacking Midfielder",
       prwb: "Pressing Wing-Back",
       swcb: "Stopping Wide Centre-Back",
@@ -5479,6 +5578,7 @@ export const en = {
         `${what} ${years < 0 ? "−" : "+"}${format(Math.abs(years))} ${Math.abs(years) === 1 ? "year" : "years"}`,
       yearsAhead: (what: string, years: number) =>
         `${what} at least ${format(years)} ${years === 1 ? "year" : "years"} ahead`,
+      yearsOld: (what: string, years: number) => `${what}: ${format(years)} years old`,
       forWho: {
         goalkeepers: (what: string) => `${what}, goalkeepers:`,
         outfield: (what: string) => `${what}, outfield players:`,
@@ -5493,6 +5593,313 @@ export const en = {
     leftLabel: "What the template leaves alone",
     undo: "Undo this template",
     undoTitle: "Write everything this template changed back to the game",
+  },
+
+  /**
+   * Scenarios and packages (`PackagesDialog`): sets of changes made to be shared, worked out for the save on show before
+   * they are applied. What a step does is said by `templates.words`, and a squad rule by `competitions`.
+   */
+  packages: {
+    /** The dialog's title, the button of the Changes view that opens it, and the command palette's name for it. */
+    title: "Scenarios and packages",
+    button: "Packages…",
+    command: "Scenarios and packages…",
+    /** Its two lists, and what the second says while it is empty. */
+    scenarios: "Scenarios",
+    mine: "My packages",
+    empty: "Save a scenario or your changes here, to use in another career or to share.",
+    /** The scenarios by key, and what each does in a line. */
+    names: {
+      openLeague: "Open league",
+      healthyClubs: "Healthier clubs",
+      equalBudgets: "Equal budgets",
+      youngStars: "Stars at 18",
+      lowerLeagueYouth: "Lower-league academies",
+      goldenGeneration: "Golden generation",
+    },
+    notes: {
+      openLeague: "No limits on foreign players in a competition",
+      healthyClubs: "Money in the bank, for transfers and for wages",
+      equalBudgets: "Every club with the same money",
+      youngStars: "The best players in the world are 18 again",
+      lowerLeagueYouth: "Better youth setups below a nation's top division",
+      goldenGeneration: "More potential for a nation's young players",
+    },
+    /** The last of them: a template of the user's, or a recipe, for many at once. */
+    fromTemplate: "Template for many",
+    fromTemplateNote: "One of your templates or a recipe for a club, a league or a nation",
+    /** What they ask for: where a scenario is for, and its number (money has the currency's sign after it). */
+    template: "Template",
+    competition: "Competition",
+    for: "For",
+    places: {
+      everyone: "Everyone",
+      myClubs: "My club",
+      clubs: "Chosen clubs",
+      nation: "A nation",
+      league: "A league",
+      topDivisions: "Every top division",
+    },
+    nation: "Nation",
+    league: "League",
+    pick: "Pick one",
+    addClub: "Add a club",
+    amounts: {
+      healthyClubs: "Balance at least",
+      equalBudgets: "Money for each club",
+      youngStars: "Current ability from",
+      lowerLeagueYouth: "Youth setup at least",
+      goldenGeneration: "Extra potential",
+    },
+    /** In place of the competitions, where none can be picked. */
+    noCompetitions: "No competition here has a limit on foreign players the editor can change.",
+    /** Whom a part of a package is for: kinds of things, then where, joined with dots ("Clubs · Türkiye · top division"). */
+    kinds: {
+      player: "Players",
+      staff: "Staff",
+      club: "Clubs",
+      nationalTeam: "National teams",
+      competition: "Competitions",
+    },
+    myClubs: "my club",
+    divisions: {
+      top: "top division",
+      lower: "lower divisions",
+    },
+    women: "women's football",
+    men: "men's football",
+    /** What a part on every limit on foreign players says, and one that takes them away. */
+    foreigners: "Foreign players",
+    noLimit: "No limit on foreign players",
+    /** A list of names that goes on, and the check box that takes a part in. */
+    more: (names: string, count: number) => `${names} and ${format(count)} more`,
+    include: (part: string) => `Include ${part}`,
+    /** While the changes are worked out, and what they come to: `affected` is counts, joined with commas. */
+    working: "Working out the changes…",
+    summary: (changes: number, affected: string) => `${changeCount(changes)}: ${affected}`,
+    affected: {
+      player: entityCount.player,
+      staff: entityCount.staff,
+      club: entityCount.club,
+      nationalTeam: (count) => (count === 1 ? `1 national team` : `${format(count)} national teams`),
+      competition: (count) => (count === 1 ? `1 competition` : `${format(count)} competitions`),
+    } satisfies Record<EditEntity, (count: number) => string>,
+    nothing: "Nothing to change: this save has it all.",
+    changes: (count: number) => changeCount(count),
+    /** In a part: how many more it is for of whom the game keeps no such values, and whom it names that this save lacks. */
+    without: (count: number) => `The game keeps no such values for ${format(count)} more.`,
+    missing: (names: string) => `Not in this save: ${names}`,
+    /** The tables of a part's changes; the heads of a rule's columns. */
+    tableLabel: "Changes the package would make",
+    rule: "Rule",
+    season: "Season",
+    undo: "Undo this package",
+    undoTitle: "Write everything this package changed back to the game",
+    /** Save, with the boxes for the name and the maker's words, and the select of what they go into: a new package or another. */
+    save: "Save to my packages",
+    namePlaceholder: "Name of the package",
+    aboutPlaceholder: "What it is about (optional)",
+    newOne: "New package",
+    addTo: "Add to",
+    /** The box another's package is pasted or read into. */
+    importTitle: "Import a package",
+    paste: "Paste a package here",
+    /** The button that makes a package of the career's own changes, that package's title, and what it leaves out. */
+    fromChanges: "From my changes",
+    fromChangesTitle: "A package of what you changed in this career and did not undo",
+    myChanges: "My changes",
+    left: (count: number) =>
+      count === 1 ? "1 change is left out: a package holds values and squad rules." : `${format(count)} changes are left out: a package holds values and squad rules.`,
+    newgens: (count: number) =>
+      count === 1 ? "1 of the players is a newgen, whom only this career has." : `${format(count)} of the players are newgens, whom only this career has.`,
+  },
+
+  /**
+   * Automations (`AutomationsDialog`): what the app does in a career by itself, on the days of the game each is for.
+   * What one changes is said by `templates.words` and whom it is for by `packages`, as a package says them.
+   */
+  automations: {
+    /** The dialog's title, the command palette's name for it, and the button of the Changes view that opens it. */
+    title: "Automations",
+    button: "Automations…",
+    about: "They run by themselves while the editor is open and the game stands still.",
+    /** Its two lists: the career's own, and the ones to start from by key, each of which fills the form in. */
+    mine: "In this career",
+    empty: "None yet. Start from one below, or make your own.",
+    starters: "Ready to use",
+    starterNames: {
+      mondays: "Fresh every Monday",
+      season: "Season budget",
+      professional: "Professional youngsters",
+      match: "Ready for the match",
+      contracts: "Contracts running out",
+      unfreeze: "Unfreeze on a day",
+    },
+    /** The box that starts and stops one, and what one that is off says in place of its next day. */
+    on: "On",
+    off: "Off",
+    /** Its next day, in the list. Only the game knows the next match, and not always yet. */
+    next: (date: string) => `Next: ${date}`,
+    unknown: "No match arranged yet",
+    /** The same where one is on show, and what it would come to if it ran now. */
+    nextRun: "Next run",
+    ifNow: "If run now",
+    over: "Done",
+    /** The form's labels. A day of the week is said from Monday on. */
+    when: "When",
+    do: "Do",
+    whens: {
+      day: "Every day",
+      season: "At the start of every season",
+      match: "On every match day",
+      date: "On one day",
+    },
+    weekdays: [
+      "Every Monday",
+      "Every Tuesday",
+      "Every Wednesday",
+      "Every Thursday",
+      "Every Friday",
+      "Every Saturday",
+      "Every Sunday",
+    ],
+    onDate: (date: string) => `On ${date}`,
+    day: "Day",
+    jobs: {
+      team: "Look after the first team",
+      keep: "Keep a value of players",
+      money: "Give clubs money",
+      template: "Apply a template or recipe",
+      contracts: "Tell of contracts running out",
+      unfreeze: "Unfreeze everything",
+    },
+    /** The oldest a player it is for can be, and what the empty box says. */
+    toAge: "Up to age",
+    anyAge: "any",
+    /** Either side of the box with the number of months, where it tells of contracts. */
+    before: "Within",
+    after: "months",
+    /** The same in the line of what one does. */
+    endingWithin: (count: number) =>
+      count === 1 ? "Contracts ending within 1 month" : `Contracts ending within ${format(count)} months`,
+    moreThanNothing: "Enter an amount above 0.",
+    history: "History",
+    neverRan: "It has not run yet.",
+    /** What a run came to, joined with dots, after `packages.changes`. */
+    told: (count: number) => count === 1 ? "1 contract running out" : `${format(count)} contracts running out`,
+    failed: (count: number) => `${format(count)} could not be changed`,
+    nothingToDo: "Nothing to do",
+    /** The tag of a run the game has gone back to before, and its hover. */
+    gone: "Not in this save",
+    goneTitle: "The game went back to an earlier day.",
+    runNow: "Run now",
+    stopAll: "Stop all",
+    create: "New automation",
+    /** Where the file of the save cannot be told. */
+    fileUnknown: "The app cannot tell which save this is, so they start switched off.",
+    /** The toast, where more than one ran. */
+    ran: (count: number) => `${format(count)} automations ran`,
+    /** In the change log: the tag of what one wrote, and the button that takes a run back. */
+    tag: "Automation",
+    undo: "Undo this run",
+  },
+
+  /**
+   * The realistic career mode (`RealisticDialog`): what is not to be seen of a career, and what is to be left alone in
+   * it.
+   */
+  realistic: {
+    /** The dialog's title; the settings menu and the command palette offer it by the same name. */
+    title: "Realistic career",
+    about: "Keep the game's surprises. The rules are this career's own.",
+    /** The switch between its two faces. */
+    faces: {
+      rules: "Rules",
+      report: "Report",
+    },
+    /** The box that switches the mode on, and what the settings menu says of it. */
+    on: "Play this career by these rules",
+    state: {
+      on: "On",
+      off: "Off",
+    },
+    /** The rules of what is shown, and how many players the scouts know well. */
+    see: "What you see",
+    rules: {
+      hidePotential: "Hide potential ability",
+      hideHidden: "Hide hidden attributes and personality",
+      ranges: "Show abilities as ranges, such as 140–159",
+      scoutedOnly: "Show only what my scouts know",
+    },
+    scouted: (count: number) => `Abilities and attributes: your own players and the ${format(count)} they know well.`,
+    /** What may be changed, a box for each group of changes. */
+    change: "What you can change",
+    groups: {
+      abilities: "Abilities and attributes",
+      fitness: "Fitness, morale and injuries",
+      contracts: "Contracts and transfers",
+      clubs: "Clubs and finances",
+      competitions: "Competitions",
+      personal: "Personal details",
+    },
+    /** The hover of a box that is closed by another rule, and the note under them all. */
+    forced: "Closed while you see only what your scouts know.",
+    note: "Unticked, its freezes are paused. Undo always works.",
+    /** The hover of what is closed, and of the question mark in the place of what is not shown. */
+    closed: "Closed in your realistic career",
+    hidden: "Hidden in your realistic career",
+    /** In the place of a player's attributes. */
+    unscouted: "Your scouts do not know this player well enough yet.",
+    /** After what a file of players or staff holds (see `export.contents`). */
+    exported: "What your realistic career hides is left out.",
+    /** The tag after the career's name at the foot of the window. */
+    tag: "Realistic",
+    /** What the editor did in the career. */
+    report: {
+      /** The game's day the mode was first switched on. */
+      since: (date: string) => `Since ${date}`,
+      loosened: "Rules loosened",
+      runs: "Automation runs",
+      held: "Frozen or sped up now",
+      columns: {
+        group: "What",
+        changes: "Changes",
+        undone: "Undone",
+        subjects: "Players, clubs",
+      },
+      cleared: (count: number) =>
+        count === 1 ? "1 of them was cleared from the history." : `${format(count)} of them were cleared from the history.`,
+      /** Before a group that is closed, in the report that is copied. */
+      closed: "Closed",
+      copy: "Copy report",
+      open: "Show the changes",
+    },
+  },
+
+  /** What the user's scouts say of players (`scoutReports.tsx`), in the game's own words. */
+  scouts: {
+    /** The group of the columns menu, the ready-made layout, and the row in a player's Overview. */
+    heading: "Scouts",
+    /** The columns and the filters by what the scouts say, and the heads of the columns. */
+    names: {
+      ability: "Ability (scouts)",
+      potential: "Potential (scouts)",
+      recommendation: "Scout recommendation",
+      knowledge: "Scouts' knowledge",
+    },
+    heads: {
+      ability: "Ability",
+      potential: "Potential",
+      recommendation: "Rec.",
+      knowledge: "Known",
+    },
+    /** The range of the stars they give: "3½–4½", gold or silver. */
+    stars: (range: string) => `Stars: ${range}`,
+    silver: (range: string) => `Silver stars: ${range}`,
+    /** Under a grade in its hover text: why the game's own lists can have another. */
+    overall: "The game's overall recommendation also counts the analyst's",
+    /** The game's own name of the filter. */
+    only: "Scouted players only",
   },
 
   /**
@@ -6103,11 +6510,12 @@ export const en = {
     continueNamed: (name: string) => `Continue “${name}”`,
     continueEarlier: "Continue the earlier saves",
     /** The hover text of a Continue button: what it brings, the parts that are 0 left out. */
-    brings: (frozen: number, development: number, changes: number) =>
+    brings: (frozen: number, development: number, changes: number, automations: number) =>
       [
         frozen > 0 && (frozen === 1 ? "1 freeze" : `${format(frozen)} freezes`),
         development > 0 && (development === 1 ? "1 development speed" : `${format(development)} development speeds`),
         changes > 0 && changeCount(changes),
+        automations > 0 && (automations === 1 ? "1 automation" : `${format(automations)} automations`),
       ]
         .filter(Boolean)
         .join(", "),
@@ -6492,6 +6900,137 @@ export const en = {
   },
 
   /**
+   * What the players did this season: the Statistics tab of a player's profile, and the columns and bounds of the player
+   * list. The figures have the names the game gives them. The Scouting tab's list has its own words, in `scouting`.
+   */
+  season: {
+    title: "This season",
+    loading: "Reading the season…",
+    noMatches: "No matches yet.",
+    none: "–",
+    competition: "Competition",
+    /** The kinds of match; `club` is the first three together. */
+    kinds: {
+      league: "League",
+      cup: "Domestic cups",
+      continental: "Continental",
+      club: "All competitions",
+      friendly: "Friendlies",
+    } satisfies Record<MatchKind, string>,
+    /** The figures; one counted per 90 minutes gets "/90" after its name in a list (see `statLabel`). */
+    stats: {
+      rating: "Average rating",
+      appearances: "Appearances",
+      minutes: "Minutes",
+      goals: "Goals",
+      assists: "Assists",
+      xg: "Expected goals",
+      xa: "Expected assists",
+      playerOfTheMatch: "Player of the match",
+      yellowCards: "Yellow cards",
+      redCards: "Red cards",
+      finishing: "Goals over expected",
+      shots: "Shots",
+      shotAccuracy: "Shots on target",
+      keyPasses: "Key passes",
+      chances: "Chances created",
+      dribbles: "Dribbles",
+      crosses: "Crosses completed",
+      crossSuccess: "Cross completion",
+      passSuccess: "Pass completion",
+      passes: "Passes completed",
+      progressivePasses: "Progressive passes",
+      possessionLost: "Possession lost",
+      tacklesWon: "Tackles won",
+      tackleSuccess: "Tackle completion",
+      interceptions: "Interceptions",
+      possessionWon: "Possession won",
+      headersWon: "Headers won",
+      headerSuccess: "Header success",
+      clearances: "Clearances",
+      blocks: "Shots blocked",
+      fouls: "Fouls",
+      cleanSheets: "Clean sheets",
+      conceded: "Goals conceded",
+      saveSuccess: "Save percentage",
+      saves: "Saves",
+      goalsPrevented: "Goals prevented",
+    },
+    /** What heads the narrow columns of the matches' table; the rest of the name is their hover text. */
+    short: {
+      appearances: "Apps",
+      minutes: "Mins",
+      goals: "Goals",
+      assists: "Assists",
+      conceded: "Conceded",
+      cleanSheets: "Clean sheets",
+      xg: "xG",
+      xa: "xA",
+      playerOfTheMatch: "PoM",
+      cards: "Cards",
+      rating: "Rating",
+    },
+    appearancesTitle: "Matches, from the bench in brackets",
+    cardsTitle: "Yellow / red cards",
+    cards: (yellow: number, red: number) => `${format(yellow)} yellow, ${format(red)} red`,
+    penalties: (scored: number, taken: number) => `${format(scored)} of ${format(taken)} penalties scored`,
+    /** The parts of the pitch players are compared within, by the position each plays best. */
+    groups: {
+      goalkeeper: "Goalkeepers",
+      centreBack: "Centre-backs",
+      fullBack: "Full-backs",
+      midfielder: "Midfielders",
+      attackingMidfielder: "Attacking midfielders",
+      striker: "Strikers",
+    } satisfies Record<StatGroup, string>,
+    /** Beside the league's name: whom he is compared with, and how many they are. */
+    peers: (group: string, minutes: string, count: number) => `${group}, ${minutes}+ minutes: ${format(count)}`,
+    /** Under it, why he is not compared, or not by everything. */
+    tooLittle: (minutes: string) => `He is compared once he has played ${minutes} minutes.`,
+    tooFew: "Too few others at his position to compare him with.",
+    partly: "The game counts only the main figures in this league.",
+    /** The columns of the comparison: the figure, his, the league's average, and how many of a hundred he does better than. */
+    statistic: "Statistic",
+    his: "Player",
+    average: "League",
+    averageIs: (value: string) => `league average ${value}`,
+    place: "Better than",
+    placeTitle: "How many in a hundred of the others he does better than",
+    betterThan: (share: string) => `better than ${share}`,
+    radarMiddle: "The middle of the league",
+    /** How he plays beside what he costs: his place among the same players by each. */
+    places: {
+      performance: "Performance",
+      price: "Value",
+      wage: "Wage",
+    },
+    placesTitle: {
+      performance: (share: string) => `Plays better than ${share} of them`,
+      price: (share: string) => `Worth more than ${share} of them`,
+      wage: (share: string) => `Earns more than ${share} of them`,
+    },
+    how: {
+      label: "How is this worked out?",
+      note: "An estimate: 40% his match rating, 60% the key figures of his position, against the same players.",
+    },
+    /** The headings of the figures in the columns menu and the filter. */
+    lists: {
+      totals: "This season",
+      attack: "This season: attacking",
+      passing: "This season: passing",
+      defence: "This season: defending",
+      goalkeeping: "This season: goalkeeping",
+    },
+    /** The bounds on them in the player list's filter (see `playerList.filters.attributes` for the rest of the words). */
+    filter: {
+      heading: "This season",
+      attribute: "Statistic",
+      pick: "Pick a statistic",
+      add: "Add statistic",
+    },
+  },
+
+  /**
    * The tabs of a player's, a member of staff's and a club's profile (see `ProfileTabs`), the button that gives a
    * profile the whole window, the digest on the Overview tab and the History tab.
    */
@@ -6501,6 +7040,7 @@ export const en = {
       overview: "Overview",
       attributes: "Attributes",
       tactics: "Tactics",
+      season: "Statistics",
       contract: "Contract",
       health: "Health",
       personal: "Personal",
@@ -6520,6 +7060,18 @@ export const en = {
     frozenParts: { attributes: "Attributes", fitness: "Energy and sharpness", positions: "Positions" },
     /** The History tab when the change log has nothing for the profile. */
     noHistory: "Nothing has been changed here with the editor yet",
+    /**
+     * Over the attributes: the role whose attributes are marked, as the game's own profile marks them, with the game's
+     * words for the two marks; "In possession" or "Out of possession" is told with the role. The others are the roles
+     * of the lines he cannot play.
+     */
+    roleMarks: {
+      roleIn: (phase: string) => `Role · ${phase}`,
+      none: "No role",
+      others: (phase: string) => `Other roles · ${phase}`,
+      key: "Key",
+      preferable: "Preferable",
+    },
     /** Role fit, in the Tactics tab: the heading, the button under a long table, and the line over a role's attributes. */
     roleFit: {
       title: "Role fit",

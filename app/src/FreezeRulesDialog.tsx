@@ -67,7 +67,7 @@ function groupsFor(entity: "player" | "staff", goalkeeper: boolean | undefined, 
             fields: table.map((field) => field.key).filter((key) => key.startsWith("position.")),
           },
         ];
-  const known = new Set(table.map((field) => field.key));
+  const known = new Set(table.filter((field) => !field.closed).map((field) => field.key));
   return groups.map((group) => ({ ...group, fields: group.fields.filter((key) => known.has(key)) }));
 }
 

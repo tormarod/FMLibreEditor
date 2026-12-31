@@ -120,6 +120,12 @@ export interface ConnectionInfo {
   givesPermits: boolean;
   /** Whether it can look for the best staff a club can have (see `planBackroom`). */
   findsStaff: boolean;
+  /** Whether it can read what the players did this season. */
+  readsSeasons: boolean;
+  /** Whether it can read what the user's scouts report of players. */
+  readsScouts: boolean;
+  /** The rules of the career's realistic mode, as they hold now (see realistic.ts). */
+  realistic: RealisticRules;
   /** What the checks the editor makes before it writes found on this game. */
   health: Health;
   /** Only from `connect`: what it froze again of what was frozen in this save before, when there was any. */
@@ -133,6 +139,9 @@ export interface ReloadInfo {
   gameDate: FmDate | null;
   /** The checks, run again with the game as it is now. */
   health: Health;
+  /** As in `ConnectionInfo`: the save may be another career's. */
+  readsScouts: boolean;
+  realistic: RealisticRules;
   /**
    * Only when the game has loaded another save since: what was frozen in that one before and is frozen again, when
    * there was any. What was frozen in the save before is not held in this one.
@@ -258,12 +267,71 @@ export interface EarlierCareer {
   development: number;
   /** How many changes its history lists. */
   changes: number;
+  automations: number;
 }
 
 /** From `continue_career` and `turn_on_career`: the career now, and what was frozen again in it. */
 export interface CareerOpened {
   career: CareerInfo | null;
+  /** As in `ConnectionInfo`: an earlier career's rules come with it. */
+  realistic: RealisticRules;
   refrozen?: Refrozen;
+}
+
+/** What the user may change of a career, by kind: a group is closed whole (`ChangeGroup` in realistic.rs). */
+export type ChangeGroup = "abilities" | "fitness" | "contracts" | "clubs" | "competitions" | "personal";
+
+/** The rules of the realistic career mode. None of them holds while it is off. */
+export interface RealisticRules {
+  on: boolean;
+  /** Nobody's potential ability is shown. */
+  hidePotential: boolean;
+  /** Nor are the hidden attributes and the personality. */
+  hideHidden: boolean;
+  /** Abilities are shown as ranges. */
+  ranges: boolean;
+  /** Abilities, attributes and traits are shown only of the user's own players and of those the scouts know well. */
+  scoutedOnly: boolean;
+  /** What the user does not change. */
+  closed: ChangeGroup[];
+}
+
+/** A moment of a career: when it was, in milliseconds since 1970, and the game's day, where it was known. */
+export interface Moment {
+  at: number;
+  day: FmDate | null;
+}
+
+/** What the editor changed of one group in the career, and what of it is still in force. */
+export interface RealisticGroup {
+  group: ChangeGroup;
+  changes: number;
+  undone: number;
+  /** How many players, clubs and others the changes in force are of. */
+  subjects: number;
+  /** When the last change in force was made, in milliseconds since 1970. */
+  last: number | null;
+  /** How many changes in force the user cleared from the history. */
+  cleared: number;
+}
+
+/** From `realistic_career` and `set_realistic`: the career's realistic mode, and what was changed in the career. */
+export interface RealisticView {
+  /** As the user gave them. */
+  rules: RealisticRules;
+  /** Whether they can be kept: not in a save with no human manager. */
+  kept: boolean;
+  /** How many players the scouts know well; null where their reports are not read in this version of the game. */
+  scouts: number | null;
+  /** When the mode was first switched on. */
+  since: Moment | null;
+  /** How often its rules were loosened since, and when last. */
+  loosened: number;
+  lastLoosened: Moment | null;
+  groups: RealisticGroup[];
+  /** How often automations changed something, and how much is frozen or paced now. */
+  runs: number;
+  held: number;
 }
 
 /** From `unfreeze_all` and `normal_development`: how many were cleared, and the career now. */
@@ -1353,6 +1421,22 @@ export interface PlayerSummary {
   /** Known transfer value in pounds. */
   value: number | null;
   notForSale: boolean;
+  /** What the user's scouts make of him, where they have a report. */
+  scouted?: ScoutsView;
+}
+
+/** What the user's scouts make of a player (`ScoutsView` in scout_reports.rs). */
+export interface ScoutsView {
+  /** How well they know him in percent, and the game's word for that: 1 (minimal) to 5. */
+  knowledge: number;
+  level: number;
+  /** How much they recommend him, 0 to 100. */
+  recommendation: number;
+  /** The least and the most stars they give his current and his potential ability: up to 10 silver, 20 five gold. */
+  ability: [number, number];
+  potential: [number, number];
+  /** The day of the report. */
+  date: FmDate | null;
 }
 
 export interface PlayerPage {
@@ -1379,6 +1463,23 @@ export interface AttributeBound {
   key: string;
   min?: number;
   max?: number;
+}
+
+/** A bound on a figure of a player's season, as the figure is shown; either end may be left open. */
+export interface StatBound {
+  key: StatKey;
+  min?: number;
+  max?: number;
+}
+
+/** What the player list asks of the scouts' reports (`ScoutsBound` in scout_reports.rs). */
+export interface ScoutsBound {
+  /** Only players there is a report on. */
+  reported?: boolean;
+  /** The least they recommend him, 0 to 100, and the fewest stars they are sure of, up to 20. */
+  recommendation?: number;
+  ability?: number;
+  potential?: number;
 }
 
 /** The filters `search_players` and `search_staff` both take; omitted fields match everyone. */
@@ -1445,6 +1546,10 @@ export interface PlayerFilter extends PersonFilter {
    * not place the game's mark, no one either way.
    */
   madeByGame?: boolean;
+  /** Bounds on what he did in his league this season; one who played too little for a figure to say how matches none. */
+  stats?: StatBound[];
+  /** What the user's scouts say of him: a player they have no report on matches none of it. */
+  scouts?: ScoutsBound;
 }
 
 export type PlayerSort =
@@ -1468,7 +1573,9 @@ export type PlayerColumnSort =
   | "transferListed"
   | "loanListed"
   | `attribute.${string}`
-  | `position.${string}`;
+  | `position.${string}`
+  | `season.${string}`
+  | `scouts.${string}`;
 
 /** Sort order for `search_players`; without one, results are by current ability, highest first. */
 export interface PlayerOrder {
@@ -1621,6 +1728,8 @@ export interface PlayerDetails extends PlayerSummary {
   morale: number;
   /** His current injuries; empty when he has none. */
   injuries: Injury[];
+  /** The injuries that keep coming back to him, three at most; null when the app cannot tell. */
+  recurringInjuries: RecurringInjury[] | null;
   /** His current bans; empty when he has none. */
   bans: Ban[];
   /** His secondary nationalities, and the nations and clubs he was trained in (his homegrown status). */
@@ -1757,6 +1866,14 @@ export interface Injury {
   backLatest: FmDate | null;
 }
 
+/** An injury that keeps coming back to a player. */
+export interface RecurringInjury {
+  /** The game's name for it, in the game's language; null when it could not be read. */
+  name: string | null;
+  /** How many times he has had it. */
+  times: number;
+}
+
 /** One current ban of a player. */
 export interface Ban {
   started: FmDate | null;
@@ -1814,6 +1931,8 @@ export interface EditField {
   goalkeeperChoices: number[] | null;
   /** Whether a mass edit may change the field; some are changed one person at a time. */
   mass: boolean;
+  /** Whether the rules of the career's realistic mode keep the user from changing it, or from seeing it. */
+  closed: boolean;
 }
 
 /**
@@ -1850,6 +1969,8 @@ export interface LoggedChange {
   undoneAt: number | null;
   /** The mass edit it was part of (see `undo_batch`); null for an edit made in a profile. */
   batch: number | null;
+  /** What wrote it, where that was no hand: a package, by its name. */
+  origin?: ChangeOrigin;
   /**
    * Whether it was written before this connection: by this app before it was closed or connected again, or by another
    * copy of it. Such changes are listed from the history the app keeps of each career (a file per career in its data
@@ -1899,8 +2020,9 @@ export interface LoggedChange {
     kindName: string | null;
     compare: number;
     condition: string | null;
-    /** For a rule about the teams of a division: that division's name, where it was known. */
+    /** For a rule about the teams of a division: that division's name, where it was known, and its UID. */
     conditionCompetition: string | null;
+    conditionUid?: number | null;
     nation: string | null;
     /** How many other competitions are played under the same lists. */
     shared: number;
@@ -1943,8 +2065,10 @@ export interface LoggedChange {
     nation: string | null;
   };
   // Healing (`heal_player`) is logged as a change of the player's field "injuries" from how many he had to 0, and
-  // lifting his bans (`lift_bans`) as a change of his field "bans", and keeping him from retiring (`keep_playing`) as
-  // a change of his field "retirement" from the date he was to retire on (a number like 20270630; 0 for none) to 0.
+  // lifting his bans (`lift_bans`) as a change of his field "bans", removing his recurring injuries
+  // (`remove_recurring_injuries`) as one of his field "recurring_injuries", and keeping him from retiring
+  // (`keep_playing`) as a change of his field "retirement" from the date he was to retire on (a number like 20270630;
+  // 0 for none) to 0.
   /**
    * Set for a move to another club, which is logged as a change of the player's field `club` whose old and new
    * values are the clubs' UIDs: the clubs' names. A release (`release_player`) is logged the same way, with 0 for
@@ -2609,7 +2733,9 @@ export type TemplateChange =
   | { atLeastByAge: [number, number][] }
   | { addYears: number }
   /** A date made to run until this many years after the game's date at least. */
-  | { yearsAhead: number };
+  | { yearsAhead: number }
+  /** A date of birth moved to the year that makes him this old on the game's date. */
+  | { yearsOld: number };
 
 /** A step on one of the game's own lists, a player's: healing him, and keeping him from retiring. */
 export type TemplateListStep = "heal" | "keepPlaying";
@@ -2691,6 +2817,257 @@ export interface TemplatePreview {
   left: LeftOutStep[];
 }
 
+/** What wrote a change that was not made by hand (see `LoggedChange.origin`). */
+export interface ChangeOrigin {
+  kind: "package" | "automation";
+  /** What it is called. */
+  name: string;
+  /** The run of an automation, by its moment (see `AutomationRun.at`). */
+  run?: number;
+}
+
+/** Something of the game's database by its UID, with the name it had where it was picked. */
+export interface NamedThing {
+  uid: number;
+  name?: string;
+}
+
+/** Whom a group of changes is for: every part given must hold, and any one of a list is enough for it. */
+export interface Whom {
+  /** Women's football alone, or men's. */
+  women?: boolean;
+  nations?: NamedThing[];
+  leagues?: NamedThing[];
+  clubs?: NamedThing[];
+  /** The clubs the user's managers run. */
+  myClubs?: boolean;
+  division?: "top" | "lower";
+}
+
+/** A squad rule of a competition set to a count: by the game's name for its kind, or every limit on foreign players. */
+export interface PackageRulePart {
+  competition: NamedThing;
+  rule: string;
+  /** One of the two. */
+  atMost?: number;
+  atLeast?: number;
+  condition?: string;
+  teamsFrom?: NamedThing;
+  /** Without it, both seasons' lists. */
+  season?: RuleSeason;
+}
+
+/** Values given to people, clubs or national teams one by one, as the game stores them. */
+export interface PackageEachPart {
+  entity: EditEntity;
+  each: { uid: number; name?: string; born?: number; values: Record<string, number> }[];
+}
+
+/** A template's conditions and steps for everyone they are for `among` those named; for everyone, without it. */
+export type PackageGroupPart = Omit<Template, "name"> & { name?: string; among?: Whom };
+
+export type PackagePart = PackageRulePart | PackageEachPart | PackageGroupPart;
+
+/** A named set of changes made to be shared (see `PackagesDialog`), from `packages`. */
+export interface Package {
+  name: string;
+  /** What it is about, in its maker's words. */
+  about?: string;
+  parts: PackagePart[];
+}
+
+/** The scenarios the app comes with, by what their names and notes are filed under. */
+export type ScenarioKey =
+  | "openLeague"
+  | "healthyClubs"
+  | "equalBudgets"
+  | "youngStars"
+  | "lowerLeagueYouth"
+  | "goldenGeneration";
+
+/** A scenario there is and what it asks for, from `scenarios`. */
+export interface ScenarioAsks {
+  scenario: ScenarioKey;
+  /** Where it can be for: a competition with limits on foreign players, a nation, a league, every top division. */
+  place: "competition" | "nationOrLeague" | "anyClubs" | "nation" | null;
+  /** The number it asks for, as the game shows it: money in pounds. */
+  amount: { kind: "money" | "ability" | "level"; least: number; most: number; usual: number } | null;
+}
+
+/** A scenario with its choices made, for `order_scenario`. */
+export interface ScenarioOrder {
+  scenario: ScenarioKey;
+  place?: { competition: NamedThing } | { nation: NamedThing } | { league: NamedThing } | "topDivisions";
+  amount?: number;
+}
+
+/** From `package_places`: the nations with a club and the leagues clubs play in, and those of the user's club. */
+export interface PackagePlaces {
+  nations: { uid: number; name: string }[];
+  leagues: { uid: number; name: string; nation: string | null }[];
+  nation: number | null;
+  league: number | null;
+}
+
+// Automations: what the app does in a career by itself (see `AutomationsDialog`).
+
+/** The days of the game one runs on; a day of the week is 0 for Monday to 6 for Sunday. */
+export type AutomationWhen =
+  | { on: "day" }
+  | { on: "weekday"; day: number }
+  | { on: "season" }
+  | { on: "match" }
+  | { on: "date"; date: FmDate };
+
+/** A thing done to every player of the first team of the user's club; a boost on match days alone. */
+export type AutomationStep = "refresh" | "heal" | "liftBans" | "inspire" | "maxCohesion" | "maxTactics" | "boost";
+
+/** What one does. Money is in pounds, and a value as the game shows it. */
+export type AutomationJob =
+  | { do: "team"; steps: AutomationStep[] }
+  /** Raises a value of players that is lower, or lowers one that is higher; of those no older than `toAge`, with one. */
+  | { do: "keep"; field: string; limit: "atLeast" | "atMost"; value: number; toAge?: number }
+  | { do: "money"; field: string; amount: number }
+  /** What a template did when the automation was made, or the recipe with this key. */
+  | { do: "template"; template: Template; recipe?: string }
+  /** Tells whose contracts end within this many months. */
+  | { do: "contracts"; months: number }
+  | { do: "unfreeze" };
+
+/** What `keep_automation` keeps: a new one, or an edit of the one with this `id`. */
+export interface AutomationDraft {
+  id?: number;
+  name: string;
+  when: AutomationWhen;
+  job: AutomationJob;
+  /** Whom it is for; without it, everyone, or whom the job is for anyway. */
+  whom?: Whom;
+}
+
+/** A player whose contract an automation tells of; the amount is the day it ends, a number like 20340630. */
+export interface EndingContract {
+  uid: number;
+  name: string;
+  amount: number;
+  club?: string;
+}
+
+/** One time an automation ran. */
+export interface AutomationRun {
+  /** The game's day, and the moment, in milliseconds since 1970. */
+  date: FmDate;
+  at: number;
+  changed: number;
+  failed: number;
+  /** The first reason something was left undone. */
+  refusal?: Failure;
+  /** The first of the `count` whose contracts it told of. */
+  players?: EndingContract[];
+  count: number;
+  /** Whether the game has gone back to before that day: what it did is not in the save. */
+  gone?: boolean;
+}
+
+/** An automation of the career. */
+export interface Automation extends AutomationDraft {
+  id: number;
+  on: boolean;
+  /** The newest first. */
+  runs: AutomationRun[];
+  /** The next day it runs on; none for one that is off or over, or whose day the game does not tell yet. */
+  next?: FmDate;
+  /** Whether it was for one day, and has run. */
+  over: boolean;
+  /** What the change log has of its runs: how many of each one's changes are not undone, and Undo can take back. */
+  written: { run: number; batch: number; standing: number; undoable: number }[];
+}
+
+/** What `automations` returns, and every command that changes them. */
+export interface AutomationView {
+  automations: Automation[];
+  /** The game's day. */
+  today: FmDate | null;
+  revision: number;
+  /** Whether any can be kept: not in a save with no human manager. */
+  kept: boolean;
+  /** Whether the user runs a club. */
+  club: boolean;
+  /** Whether the save's file is known: where it is not, they start switched off. */
+  fileKnown: boolean;
+}
+
+/** From `plan_automation`: what one would do if it ran now. */
+export interface AutomationPlan {
+  next?: FmDate;
+  /** For one that changes values. */
+  changes?: PackagePreview;
+  /** For another: the contracts to tell of, the players of the team, or the freezes to end. */
+  count?: number;
+  /** The first of the players whose contracts it would tell of. */
+  players: EndingContract[];
+}
+
+/** From `limited_competitions`: a competition that limits foreign players in a way the editor can change. */
+export interface LimitedCompetition {
+  uid: number;
+  name: string;
+  nation: string | null;
+}
+
+/** From `package_of_changes`: a package of what logged changes wrote, without a name. */
+export interface MadePackage {
+  package: Package;
+  /** How many of the changes are not in it: moves, names, clauses. */
+  left: number;
+  /** How many of its players the game made in this career, whom no other career has. */
+  newgens: number;
+}
+
+/** A squad rule a package changes. */
+export interface PlannedRule {
+  competition: number;
+  name: string;
+  season: RuleSeason;
+  rule: number;
+  kind: number;
+  kindName: string | null;
+  compare: number;
+  teamsFrom: string | null;
+  old: number;
+  new: number;
+}
+
+/** What one part of a package comes to in the save the game has loaded, in the order of the package's parts. */
+export interface PackagePartPreview {
+  /** How many it is for, and how many more it would be for if the game kept these values of them. */
+  found: number;
+  without: number;
+  changes: number;
+  /** The first 200 changes of values, and the rules it changes. */
+  rows: PlannedChange[];
+  rules: PlannedRule[];
+  heals: { uid: number; name: string; injuries: number }[];
+  keepsPlaying: { uid: number; name: string; retires: FmDate | null }[];
+  /** Whom it names that the save does not have. */
+  missingCount: number;
+  missing: { entity: EditEntity; uid: number; name: string }[];
+  skippedCount: number;
+  skipped: SkippedField[];
+  /** What the editor changes nobody's of in this game, each with the reason; the names are empty. */
+  closed: SkippedField[];
+  left: LeftOutStep[];
+}
+
+/** From `plan_package`: what applying a package would do. Nothing is written yet. */
+export interface PackagePreview {
+  /** Pass to `apply_package` to write exactly these changes. */
+  id: number;
+  changes: number;
+  /** How many of each kind of thing it changes something of. */
+  affected: Partial<Record<EditEntity, number>>;
+  parts: PackagePartPreview[];
+}
+
 /** From `team_action`: a mass report, and the steps of Team at its best it left out (none for any other action). */
 export interface TeamReport extends MassReport {
   skipped: { action: TeamAction; reason: Failure }[];
@@ -2746,7 +3123,7 @@ export interface Role {
   key: string;
   phase: Phase;
   line: Line;
-  /** The attributes it leans on most (weighed three times), and those that help. */
+  /** The attributes the game marks as Key for it (weighed three times here), and the ones it marks as Preferable. */
   keyAttributes: string[];
   otherAttributes: string[];
 }
@@ -3239,8 +3616,10 @@ export interface WatchNotice {
   id: number;
   date: FmDate;
   kind: NoticeKind;
-  /** The list the players are in; left out for players the game just made. */
+  /** The list the players are in; left out for players the game just made, and where an automation tells of them. */
   list?: number;
+  /** The automation that tells of them, by its name. */
+  by?: string;
   /** At most twenty of the `count`, with the days, percent, points or potential the kind tells. */
   players: { uid: number; name: string; amount: number; club?: string }[];
   count: number;
@@ -3399,6 +3778,182 @@ export interface Similar {
   starter: Fitting | null;
   examined: number;
   candidates: number;
+}
+
+/** The figures of a player's season (`STATS` in season_stats.rs). */
+export type StatKey =
+  | "rating"
+  | "appearances"
+  | "minutes"
+  | "goals"
+  | "assists"
+  | "xg"
+  | "xa"
+  | "playerOfTheMatch"
+  | "yellowCards"
+  | "redCards"
+  | "goals90"
+  | "xg90"
+  | "finishing"
+  | "shots90"
+  | "shotAccuracy"
+  | "assists90"
+  | "xa90"
+  | "keyPasses90"
+  | "chances90"
+  | "dribbles90"
+  | "crosses90"
+  | "crossSuccess"
+  | "passSuccess"
+  | "passes90"
+  | "progressivePasses90"
+  | "possessionLost90"
+  | "tacklesWon90"
+  | "tackleSuccess"
+  | "interceptions90"
+  | "possessionWon90"
+  | "headersWon90"
+  | "headerSuccess"
+  | "clearances90"
+  | "blocks90"
+  | "fouls90"
+  | "cleanSheets"
+  | "conceded90"
+  | "saveSuccess"
+  | "saves90"
+  | "goalsPrevented90";
+
+/** The parts of the pitch players' seasons are compared within, by the position each plays best. */
+export type StatGroup =
+  | "goalkeeper"
+  | "centreBack"
+  | "fullBack"
+  | "midfielder"
+  | "attackingMidfielder"
+  | "striker";
+
+/** A kind of match a season is told by; `club` is the league, the cup and the continental matches together. */
+export type MatchKind = "league" | "cup" | "continental" | "club" | "friendly";
+
+/** What a player did in one kind of match this season, for the club he is at. */
+export interface SeasonRow {
+  kind: MatchKind;
+  starts: number;
+  substitute: number;
+  minutes: number;
+  rating: number | null;
+  goals: number;
+  assists: number;
+  xg: number | null;
+  xa: number | null;
+  /** A goalkeeper's. */
+  conceded: number;
+  cleanSheets: number;
+  playerOfTheMatch: number;
+  yellowCards: number;
+  redCards: number;
+  penaltiesTaken: number;
+  penaltiesScored: number;
+}
+
+/** A figure of a player beside those he is compared with; a share is 0–100. */
+export interface ComparedStat {
+  key: StatKey;
+  value: number | null;
+  average: number | null;
+  /** Of a hundred of the others, how many he is better than; null where he is not placed. */
+  percentile: number | null;
+  /** Whether it is one his part of the pitch is judged by. */
+  main: boolean;
+}
+
+/** A player's place among those at his part of the pitch in his league. */
+export interface LeagueStanding {
+  uid: number;
+  name: string;
+  nationUid: number | null;
+  /** Whether the game counts everything of this league's matches; of the others it counts only the main figures. */
+  detailed: boolean;
+  /** The minutes a player needs to be compared, and whether he has them. */
+  needed: number;
+  enough: boolean;
+  group: StatGroup;
+  /** How many he is compared with, himself among them. */
+  peers: number;
+  /** Of a hundred of them, how many he plays better than, how many he is worth more than and earns more than. */
+  performance: number | null;
+  price: number | null;
+  wage: number | null;
+  /** The figures his part of the pitch is judged by first, in their order. */
+  figures: ComparedStat[];
+}
+
+/** What `player_season` returns. */
+export interface PlayerSeason {
+  rows: SeasonRow[];
+  /** Null where he played no league match. */
+  league: LeagueStanding | null;
+}
+
+export type PerformerOrder = "price" | "wage" | "performance";
+
+/** What `performers` looks for; null for any. */
+export interface PerformerRequest {
+  group: StatGroup | null;
+  /** The UID of a league. */
+  league: number | null;
+  /** Only the leagues that are not much weaker than the user's own. */
+  ownLevel: boolean;
+  maxAge: number | null;
+  /** Pounds. */
+  maxValue: number | null;
+  withinBudget: boolean;
+  /** By how much better he plays than he costs or earns, or by how he plays alone. */
+  order: PerformerOrder;
+  limit: number;
+}
+
+/** A player who plays well, and what he costs. */
+export interface Performer {
+  player: PlayerSummary;
+  group: StatGroup;
+  leagueUid: number;
+  league: string;
+  appearances: number;
+  minutes: number;
+  rating: number | null;
+  goals: number;
+  assists: number;
+  /** Of a hundred of those at his part of the pitch in his league, how many he plays better than, and how many there are. */
+  performance: number;
+  peers: number;
+  /** Pounds, and of a hundred of them, how many he is worth more than. */
+  value: number | null;
+  price: number | null;
+  /** Pounds a week, and of a hundred of them, how many he earns more than. */
+  wage: number | null;
+  pay: number | null;
+  /** What he is best at of what his part of the pitch is judged by. */
+  strengths: { key: StatKey; percentile: number; value: number }[];
+}
+
+/** A league a list can keep to. */
+export interface LeagueChoice {
+  uid: number;
+  name: string;
+  nation: string | null;
+  nationUid: number | null;
+  players: number;
+}
+
+/** What `performers` returns. */
+export interface Performers {
+  clubUid: number;
+  players: Performer[];
+  found: number;
+  leagues: LeagueChoice[];
+  /** The league of the user's club. */
+  ownLeague: number | null;
 }
 
 /** A city, as a player's city of birth points at it (`birth_cities`). */

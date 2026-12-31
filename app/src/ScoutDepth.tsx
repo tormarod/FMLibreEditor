@@ -3,6 +3,7 @@
 
 import { formatNumber } from "./format";
 import { scoutingText as text } from "./labels";
+import { abilityText } from "./realistic";
 import { needsLook, ScoutDepthPitch } from "./ScoutDepthPitch";
 import { depthLineName } from "./ScoutParts";
 import type { DepthLine, DepthPlayer, DepthStatus, PlayerSummary, SquadReport } from "./types";
@@ -45,7 +46,7 @@ export function ScoutDepth({
     <div className="scout-depth">
       <div className="scout-depth-head">
         <p className="scout-depth-summary muted">
-          {text.depth.summary(report.size, age, formatNumber(Math.round(report.level)))}
+          {text.depth.summary(report.size, age, abilityText(Math.round(report.level)))}
         </p>
         <div className="scout-segmented" role="group" aria-label={text.depth.views.label}>
           {DEPTH_VIEWS.map((option) => (
@@ -198,7 +199,7 @@ function LineRow({
                     {d.player.name}
                   </button>{" "}
                   <span className="scout-depth-ability" title={text.depth.ability}>
-                    {d.player.currentAbility}
+                    {abilityText(d.player.currentAbility)}
                   </span>
                   {d.onLoan && <span className="tag loan">{text.loan}</span>}
                   {i < named.length - 1 && <span className="muted">,</span>}

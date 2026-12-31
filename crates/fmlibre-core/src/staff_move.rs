@@ -502,8 +502,12 @@ impl Session {
     }
 
     /// Writes a plan, each write over the bytes it expects, after checking them all. A department list to grow gets
-    /// its buffer first, and is pointed at it before the rest is written.
+    /// its buffer first, and is pointed at it before the rest is written. Refused while the staff did not check out (see
+    /// [`Session::staff_lock`]).
     pub fn apply_staff_plan(&self, plan: &StaffPlan) -> Result<StaffChange, MoveError> {
+        if let Some(lock) = self.staff_lock() {
+            return Err(MoveError::Locked(lock));
+        }
         let mut grown = Vec::new();
         for growth in &plan.grow {
             grown.extend(self.grown_for_undo(growth)?);
@@ -853,6 +857,7 @@ impl Session {
         // How many the club has: none at a club of a league the save does not play, where the game keeps no staff.
         let held = staff.len();
         // The nearest of each kind: the same job, the same post, any; each the distance in ability and the contract.
+        let own_ability = self.true_staff_ability(member);
         let mut nearest: [Option<(u16, u64)>; 3] = [None; 3];
         for (object, at) in staff {
             let Ok(contract) = process.read_u64(object + s.contract) else {
@@ -878,7 +883,7 @@ impl Session {
             if !plain {
                 continue;
             }
-            let distance = u16::from_le_bytes([ability[0], ability[1]]).abs_diff(member.current_ability);
+            let distance = u16::from_le_bytes([ability[0], ability[1]]).abs_diff(own_ability);
             let kinds = [theirs == job, at == post, true];
             for (best, fits) in nearest.iter_mut().zip(kinds) {
                 if fits && best.is_none_or(|(near, _)| distance < near) {
@@ -1064,6 +1069,36 @@ mod tests {
         session.undo_staff_change(&senior_job).expect("undo senior appointment");
         assert_eq!(record(), before);
         std::hint::black_box(&memory);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn staff_wait_for_the_comparison_of_their_jobs() {
+        use crate::health::{Check, Lock};
+
+        let session = |failed: &[Check]| {
+            let process = fmlibre_mem::Process::open_read_write(std::process::id()).expect("open this process");
+            let mut session = Session::over(process, crate::layout_for(27).expect("FM27 layout")).checked(failed, true);
+            session.profile = crate::built_in_profiles().next();
+            session
+        };
+        // A plan that writes nothing: what is asked is whether it may.
+        let plan = StaffPlan {
+            member: 1,
+            from_club: 2,
+            to_club: 3,
+            job: (2, 2),
+            first_team: true,
+            grows: false,
+            contract: None,
+            object: None,
+            patches: Vec::new(),
+            grow: Vec::new(),
+        };
+        assert!(session(&[]).apply_staff_plan(&plan).is_ok());
+        let failed = session(&[Check::Staff]);
+        assert!(matches!(failed.apply_staff_plan(&plan), Err(MoveError::Locked(Lock::Failed(Check::Staff)))));
+        assert!(failed.apply_patches(&plan.patches).is_ok(), "the game's lists are open to the players' changes");
     }
 
     #[test]

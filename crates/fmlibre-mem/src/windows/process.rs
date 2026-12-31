@@ -1,8 +1,9 @@
 use std::ffi::c_void;
 use std::path::PathBuf;
+use std::time::Duration;
 
 use windows_sys::Win32::Foundation::{
-    APPMODEL_ERROR_NO_PACKAGE, ERROR_INSUFFICIENT_BUFFER, ERROR_SUCCESS, HANDLE, WAIT_OBJECT_0, WAIT_TIMEOUT,
+    APPMODEL_ERROR_NO_PACKAGE, ERROR_INSUFFICIENT_BUFFER, ERROR_SUCCESS, FILETIME, HANDLE, WAIT_OBJECT_0, WAIT_TIMEOUT,
 };
 use windows_sys::Win32::Security::{GetTokenInformation, TOKEN_ELEVATION, TOKEN_QUERY, TokenElevation};
 use windows_sys::Win32::Storage::Packaging::Appx::GetPackageFullName;
@@ -12,9 +13,9 @@ use windows_sys::Win32::System::Diagnostics::ToolHelp::{
 };
 use windows_sys::Win32::System::Memory::{MEM_COMMIT, MEM_RESERVE, PAGE_READWRITE, VirtualAllocEx};
 use windows_sys::Win32::System::Threading::{
-    CreateRemoteThread, GetCurrentProcess, GetExitCodeThread, LPTHREAD_START_ROUTINE, OpenProcess, OpenProcessToken,
-    PROCESS_ACCESS_RIGHTS, PROCESS_CREATE_THREAD, PROCESS_NAME_WIN32, PROCESS_QUERY_INFORMATION, PROCESS_VM_OPERATION,
-    PROCESS_VM_READ, PROCESS_VM_WRITE, QueryFullProcessImageNameW, WaitForSingleObject,
+    CreateRemoteThread, GetCurrentProcess, GetExitCodeThread, GetProcessTimes, LPTHREAD_START_ROUTINE, OpenProcess,
+    OpenProcessToken, PROCESS_ACCESS_RIGHTS, PROCESS_CREATE_THREAD, PROCESS_NAME_WIN32, PROCESS_QUERY_INFORMATION,
+    PROCESS_VM_OPERATION, PROCESS_VM_READ, PROCESS_VM_WRITE, QueryFullProcessImageNameW, WaitForSingleObject,
 };
 
 use super::handle::{OwnedHandle, create_snapshot, from_wide};
@@ -124,6 +125,18 @@ impl Process {
             return Err(Error::last("QueryFullProcessImageNameW"));
         }
         Ok(PathBuf::from(String::from_utf16_lossy(&buf[..len as usize])))
+    }
+
+    /// The processor time the process has used since it started, over all its threads.
+    pub fn cpu_time(&self) -> Result<Duration> {
+        let zero = FILETIME { dwLowDateTime: 0, dwHighDateTime: 0 };
+        let (mut created, mut ended, mut kernel, mut user) = (zero, zero, zero, zero);
+        if unsafe { GetProcessTimes(self.handle.0, &mut created, &mut ended, &mut kernel, &mut user) } == 0 {
+            return Err(Error::last("GetProcessTimes"));
+        }
+        // Both in steps of 100 ns.
+        let steps = |time: FILETIME| u64::from(time.dwHighDateTime) << 32 | u64::from(time.dwLowDateTime);
+        Ok(Duration::from_nanos((steps(kernel) + steps(user)).saturating_mul(100)))
     }
 
     /// Package full name of a packaged (Microsoft Store / Game Pass) process, `None` otherwise.

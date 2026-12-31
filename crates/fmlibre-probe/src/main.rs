@@ -17,15 +17,16 @@ use fmlibre_core::{
     GAME_EXE, GAME_PLUGIN, GameInfo, GamePictures, GraphicsIndex, InLeague, Kind, LimitCount, LoadedSave, Loan,
     LoanDeal, MANAGER, Manager, MoveTerms, NameKind, NationKnowledge, PERSONALITY, POSITIONS, PermitState,
     PersonDetails, PersonNames, Picture, PlanRequest, PlayerFilter, PlayerIndex, PlayerOrder, PlayerSort, PrizeAmount,
-    PrizeMoney, PrizeStage, ProfileNotes, PromiseEdit, Prospect, Purpose, STAFF_ATTRIBUTE_GROUPS, SUPPORTER_MIX,
-    SUPPORTER_TRAITS, Scale, ScanOptions, ScoutOrder, ScoutRequest, Season, Session, SessionError,
+    PrizeMoney, PrizeStage, ProfileNotes, PromiseEdit, Prospect, Purpose, RecurringInjury, STAFF_ATTRIBUTE_GROUPS,
+    SUPPORTER_MIX, SUPPORTER_TRAITS, Scale, ScanOptions, ScoutOrder, ScoutRequest, Season, Session, SessionError,
     SponsorshipReadError, SquadLimits, SquadRule, StaffIndex, StrongFoot, Target, Tie, TieTarget, ValueModel,
     WonderkidOrder, WonderkidRequest, date_line, diagnostics_report, finance_line, find_game, future_profile, job_name,
     layout_line, manager_line, nations, profile_text, retirement_line, saves_loaded_line, scan_object_arrays,
     secondary_nation_names, sort_players, trained_names,
 };
 use fmlibre_core::{
-    Bonus, BonusFor, BuyBack, Feat, Instalments, MoveChange, PendingMove, TransferClauses, TransferDeal,
+    Bonus, BonusFor, BuyBack, Feat, Instalments, MoveChange, NationalIndex, Package, PendingMove, PerformerRequest,
+    SaveLists, ScenarioOrder, ScoutsBound, SeasonPlayer, StatGroup, TransferClauses, TransferDeal,
 };
 #[cfg(target_os = "macos")]
 use fmlibre_mem::MachImage;
@@ -860,6 +861,21 @@ enum Command {
         #[arg(long, default_value_t = 0)]
         hold: u64,
     },
+    /// Show the injuries that keep coming back to a player, and with --remove remove them in the running game; with no
+    /// UID, list every player who has one.
+    Recurring {
+        /// The player's UID.
+        uid: Option<u32>,
+        /// Remove them: empty his places for them.
+        #[arg(long, requires = "uid")]
+        remove: bool,
+        /// With --remove, put them back afterwards and check it.
+        #[arg(long)]
+        restore: bool,
+        /// With --restore, how many seconds to wait before putting them back, to look at the game.
+        #[arg(long, default_value_t = 0)]
+        hold: u64,
+    },
     /// Show a player's current bans, and with --lift lift them in the running game; with no UID, list every player
     /// who has one.
     Bans {
@@ -1122,6 +1138,53 @@ enum Command {
         /// How many clubs to name of each sort.
         #[arg(long, default_value_t = 8)]
         show: usize,
+    },
+    /// What a package of changes would do to the save, part by part, as the app shows it before it is applied. Only reads
+    /// memory.
+    Package {
+        /// The package's file, its text, or a scenario ordered the way the app orders one:
+        /// {"scenario":"healthyClubs","place":{"nation":{"uid":799}}}.
+        package: String,
+        /// How many changes to name for each part.
+        #[arg(long, default_value_t = 10)]
+        show: usize,
+    },
+    /// What the human managers' scouts make of players: how well they know each, the stars they give him and how much
+    /// they recommend him, the most recommended first. Only reads memory.
+    Scouts {
+        /// Only the player with this UID.
+        uid: Option<u32>,
+        #[arg(long, default_value_t = 30)]
+        limit: usize,
+    },
+    /// What a player did this season, beside those at his part of the pitch in his league; without a UID, the players who
+    /// play best for what they cost, for the human manager's club, as the app lists them. Only reads memory.
+    Season {
+        /// The player's UID.
+        uid: Option<u32>,
+        #[arg(long)]
+        club: Option<u32>,
+        /// Only one part of the pitch: goalkeeper, centreBack, fullBack, midfielder, attackingMidfielder or striker.
+        #[arg(long)]
+        group: Option<String>,
+        /// Only the league with this UID.
+        #[arg(long)]
+        league: Option<u32>,
+        /// price, wage or performance.
+        #[arg(long, default_value = "price")]
+        order: String,
+        #[arg(long)]
+        max_age: Option<u16>,
+        #[arg(long)]
+        max_value: Option<i64>,
+        /// Only players the club can pay.
+        #[arg(long)]
+        affordable: bool,
+        /// Only leagues about as strong as the club's own, or stronger.
+        #[arg(long)]
+        own_level: bool,
+        #[arg(long, default_value_t = 20)]
+        limit: usize,
     },
     /// Show a club's youth intakes: the players the game made who began their careers there, by the day they joined.
     Youth {
@@ -1777,6 +1840,7 @@ fn run(cli: Cli) -> Result<()> {
                 | Command::Swap { .. }
                 | Command::Heal { heal: true, .. }
                 | Command::Bans { lift: true, .. }
+                | Command::Recurring { remove: true, .. }
                 | Command::Retirements { keep: true, .. }
                 | Command::StaffRetirement { keep: true, .. }
                 | Command::ClauseSet { .. }
@@ -2037,6 +2101,10 @@ fn run(cli: Cli) -> Result<()> {
             let restore_after = restore.then_some(hold);
             heal_player(&connect(process, ArraySource::ProfileFirst)?, uid, heal, restore_after)
         }
+        Command::Recurring { uid, remove, restore, hold } => {
+            let restore_after = restore.then_some(hold);
+            recurring_injuries(&connect(process, ArraySource::ProfileFirst)?, uid, remove, restore_after)
+        }
         Command::Bans { uid, lift, restore, hold } => {
             let restore_after = restore.then_some(hold);
             ban_list(&connect(process, ArraySource::ProfileFirst)?, uid, lift, restore_after)
@@ -2120,6 +2188,29 @@ fn run(cli: Cli) -> Result<()> {
         }
         Command::Planner { club, place, uid, anyone, limits, limit } => {
             planner(&connect(process, ArraySource::ProfileFirst)?, club, place, uid, anyone, limits, limit)
+        }
+        Command::Package { package, show } => {
+            let text = if package.trim_start().starts_with('{') { package } else { std::fs::read_to_string(&package)? };
+            let package = match serde_json::from_str::<ScenarioOrder>(&text) {
+                Ok(order) => order.package()?,
+                Err(_) => Package::from_text(&text)?,
+            };
+            plan_package(&connect(process, ArraySource::ProfileFirst)?, &package, show)
+        }
+        Command::Scouts { uid, limit } => scouts(&connect(process, ArraySource::ProfileFirst)?, uid, limit),
+        Command::Season { uid, club, group, league, order, max_age, max_value, affordable, own_level, limit } => {
+            let group = group.map(|group| serde_json::from_value(serde_json::Value::String(group)));
+            let request = PerformerRequest {
+                group: group.transpose().context("unknown part of the pitch")?,
+                league,
+                own_level,
+                max_age,
+                max_value,
+                within_budget: affordable,
+                order: serde_json::from_value(serde_json::Value::String(order)).context("unknown order")?,
+                limit: Some(limit),
+            };
+            season(&connect(process, ArraySource::ProfileFirst)?, uid, club, &request)
         }
         Command::Wonderkids { club, max_age, min_potential, order, affordable, limit, records, youth, future } => {
             let order = match order.as_str() {
@@ -4476,6 +4567,7 @@ fn export_to(
         game: session.game.name(),
         game_date: session.game_date(),
         stored_attributes,
+        rules: session.realistic(),
     };
     let started = Instant::now();
     let file = std::fs::File::create(path).with_context(|| format!("creating {}", path.display()))?;
@@ -4726,7 +4818,9 @@ impl PlayerFilterArgs {
             traits: self.traits.clone(),
             women: (self.women || self.men).then_some(self.women),
             made_by_game: (self.newgens || self.no_newgens).then_some(self.newgens),
+            scouts: ScoutsBound::default(),
             attributes,
+            stats: Vec::new(),
             uids: None,
         };
         let by = match self.sort.as_deref() {
@@ -8001,6 +8095,59 @@ fn heal_player(session: &Session, uid: u32, heal: bool, restore_after: Option<u6
     Ok(())
 }
 
+fn recurring_injuries(session: &Session, uid: Option<u32>, remove: bool, restore_after: Option<u64>) -> Result<()> {
+    let players = PlayerIndex::new(session.players()?);
+    let listed = |injuries: &[RecurringInjury]| -> String {
+        if injuries.is_empty() {
+            return "none".to_owned();
+        }
+        let named = |injury: &RecurringInjury| format!("{} ({}x)", injury.name.as_deref().unwrap_or("?"), injury.times);
+        injuries.iter().map(named).collect::<Vec<String>>().join(", ")
+    };
+    let Some(uid) = uid else {
+        let (mut with, mut unread) = (0, 0);
+        for player in players.iter() {
+            let Ok(Some(injuries)) = session.recurring_injuries(player) else {
+                unread += 1;
+                continue;
+            };
+            if !injuries.is_empty() {
+                with += 1;
+                println!(
+                    "{:>10}  {:<26}  {:<26}  {}",
+                    player.uid,
+                    clip(&player.name, 26),
+                    clip(player.club.as_deref().unwrap_or("-"), 26),
+                    listed(&injuries)
+                );
+            }
+        }
+        println!("{with} of {} player(s) with a recurring injury; {unread} could not be read.", players.len());
+        return Ok(());
+    };
+    let player = players.get(uid).with_context(|| format!("no player with UID {uid}"))?;
+    let show = |label: &str| -> Result<Vec<RecurringInjury>> {
+        let injuries = session.recurring_injuries(player)?.context("the layout does not place recurring injuries")?;
+        println!("{} (UID {uid}), recurring injuries {label}: {}", player.name, listed(&injuries));
+        Ok(injuries)
+    };
+    let before = show("now")?;
+    if !remove {
+        return Ok(());
+    }
+    let done = session.apply_remove_recurring(&session.plan_remove_recurring(player)?)?;
+    ensure!(show("removed")?.is_empty(), "he still has recurring injuries");
+    if let Some(hold) = restore_after {
+        if hold > 0 {
+            println!("  putting them back in {hold} s");
+            std::thread::sleep(std::time::Duration::from_secs(hold));
+        }
+        session.undo_remove_recurring(&done)?;
+        ensure!(show("restored")? == before, "his recurring injuries are not all back");
+    }
+    Ok(())
+}
+
 fn ban_list(session: &Session, uid: Option<u32>, lift: bool, restore_after: Option<u64>) -> Result<()> {
     let players = PlayerIndex::new(session.players()?);
     let Some(uid) = uid else {
@@ -8951,6 +9098,186 @@ fn planner(
             c.counts.iter().map(|&counts| u8::from(counts)).collect::<Vec<u8>>(),
             c.better_at.map_or_else(String::new, |place| format!("  better at {place}")),
             if cheaper.is_empty() { String::new() } else { format!("  cheaper: {}", cheaper.join(", ")) }
+        );
+    }
+    Ok(())
+}
+
+/// What one player did this season, or those who play best for what they cost.
+fn plan_package(session: &Session, package: &Package, show: usize) -> Result<()> {
+    package.check(|entity| session.fields(entity))?;
+    let staff = StaffIndex::new(session.staff()?);
+    let own_clubs: Vec<u32> = staff.iter().filter(|s| s.is_human).filter_map(|s| s.club_uid).collect();
+    let (players, clubs) = (PlayerIndex::new(session.players()?), ClubIndex::new(session.clubs()?));
+    let nationals = session.national_teams().ok().map(NationalIndex::new);
+    let started = Instant::now();
+    let rules = package.has_rules().then(|| session.checked_squad_rules().ok()).flatten();
+    println!(
+        "{} competitions' squad rules read in {:.3} s",
+        rules.iter().flatten().count(),
+        started.elapsed().as_secs_f64()
+    );
+    let lists = SaveLists {
+        players: &players,
+        staff: &staff,
+        clubs: &clubs,
+        nationals: nationals.as_ref(),
+        own_clubs: &own_clubs,
+        rules: rules.as_deref(),
+    };
+    let started = Instant::now();
+    let plan = session.plan_package(package, &lists)?;
+    println!("{} changes, worked out in {:.3} s", plan.changes(), started.elapsed().as_secs_f64());
+    for (part, number) in plan.parts.iter().zip(1..) {
+        println!(
+            "part {number}: for {} ({} more have no such values), {} changes",
+            part.found,
+            part.without,
+            part.changes()
+        );
+        for change in part.planned.iter().take(show) {
+            println!("  {} ({}) {}: {} -> {}", change.name, change.uid, change.field, change.old, change.new);
+        }
+        for rule in part.rules.iter().take(show) {
+            println!(
+                "  {} ({}) {}: {} -> {}",
+                rule.name,
+                rule.season,
+                rule.kind_name.as_deref().unwrap_or("-"),
+                rule.old,
+                rule.new
+            );
+        }
+        for (uid, name, injuries) in part.heals.iter().take(show) {
+            println!("  {name} ({uid}) healed of {injuries}");
+        }
+        for missing in part.missing.iter().take(show) {
+            println!("  not in this save: {} {} {}", missing.entity, missing.uid, missing.name);
+        }
+        if !part.skipped.is_empty() {
+            println!("  {} values left alone", part.skipped.len());
+        }
+        for left in part.closed.iter().chain(&part.skipped).take(show) {
+            println!(
+                "  left alone: {} {} {}: {}",
+                left.entity, left.skipped.name, left.skipped.field, left.skipped.reason
+            );
+        }
+    }
+    Ok(())
+}
+
+/// What the human managers' scouts make of the players they reported on (see `scout_reports.rs`).
+fn scouts(session: &Session, uid: Option<u32>, limit: usize) -> Result<()> {
+    let players = PlayerIndex::new(session.players()?);
+    let staff = session.staff()?;
+    let started = Instant::now();
+    let views = session.scout_reports(&staff, &players).context("no scouts' reports are found here")?;
+    let well = views.values().filter(|view| view.is_well_known()).count();
+    println!(
+        "{} players scouted, {well} of them well known; read in {:.3} s",
+        views.len(),
+        started.elapsed().as_secs_f64()
+    );
+    let mut listed: Vec<_> = views.iter().filter(|(known, _)| uid.is_none_or(|uid| uid == **known)).collect();
+    listed.sort_by_key(|(uid, view)| (std::cmp::Reverse(view.recommendation), **uid));
+    println!("recommendation  knowledge  level  current  potential  date        name");
+    for (uid, view) in listed.into_iter().take(limit) {
+        let stars = |[least, most]: [u8; 2]| format!("{least}-{most}");
+        let player = players.get(*uid).context("no longer in the list")?;
+        println!(
+            "{:>14}  {:>8}%  {:>5}  {:>7}  {:>9}  {:<10}  {} ({uid}), {}",
+            view.recommendation,
+            view.knowledge,
+            view.level,
+            stars(view.ability),
+            stars(view.potential),
+            iso_date(view.date),
+            player.name,
+            player.club.as_deref().unwrap_or("no club")
+        );
+    }
+    Ok(())
+}
+
+fn season(session: &Session, uid: Option<u32>, club: Option<u32>, request: &PerformerRequest) -> Result<()> {
+    let lists = Lists::read(session, club)?;
+    let started = Instant::now();
+    ensure!(session.season_stats_known(&lists.players), "the players' seasons cannot be read here");
+    println!("their records name them, seen in {:.3} s", started.elapsed().as_secs_f64());
+    let started = Instant::now();
+    let season = session
+        .season_stats(lists.players.iter().map(SeasonPlayer::from).collect())
+        .context("the layout does not place them")?;
+    println!("{} players' league matches read and placed in {:.3} s", season.len(), started.elapsed().as_secs_f64());
+    let figure = |value: Option<f32>| value.map_or_else(|| "-".to_owned(), |value| format!("{value:.2}"));
+    let Some(uid) = uid else {
+        let buyer = Buyer::new(&lists.club, lists.finances);
+        let women = season.women_leagues(&lists.players);
+        let started = Instant::now();
+        let found =
+            season.performers(request, &buyer, &lists.players, |league| women.get(&league).copied().unwrap_or(false));
+        println!(
+            "{}: {} found in {:.3} s; {} leagues to choose from",
+            lists.club.name,
+            found.found,
+            started.elapsed().as_secs_f64(),
+            found.leagues.len()
+        );
+        println!("performance  price  value        pay  wage      rating  apps  goals  assists  name");
+        for one in found.players {
+            let percentile = |cost: Option<u8>| cost.map_or_else(|| "-".to_owned(), |cost| cost.to_string());
+            let strengths: Vec<String> =
+                one.strengths.iter().map(|s| format!("{} {:.2} ({})", s.key, s.value, s.percentile)).collect();
+            println!(
+                "{:>11}  {:>5}  {:<11}  {:>3}  {:<8}  {:>6}  {:>4}  {:>5}  {:>7}  {} ({:?}, {}, {}, {:?}): {}",
+                one.performance,
+                percentile(one.price),
+                one.value.unwrap_or(0),
+                percentile(one.pay),
+                one.wage.unwrap_or(0),
+                figure(one.rating),
+                one.appearances,
+                one.goals,
+                one.assists,
+                one.player.name,
+                one.group,
+                one.player.club.as_deref().unwrap_or("-"),
+                one.league,
+                one.player.age,
+                strengths.join(", ")
+            );
+        }
+        return Ok(());
+    };
+    let player = lists.players.get(uid).with_context(|| format!("no player with UID {uid}"))?;
+    println!("{} ({:?}), {}", player.name, StatGroup::of(player), player.club.as_deref().unwrap_or("no club"));
+    for row in session.season_rows(player) {
+        println!("  {row:?}");
+    }
+    let Some(line) = season.line(uid) else {
+        println!("no league match this season");
+        return Ok(());
+    };
+    let league = season.league(line.league).context("his league cannot be read")?;
+    println!(
+        "{}: {} players with {} minutes or more, {} of them at his part of the pitch; level {}, counted in full: {}",
+        league.competition.name,
+        league.players,
+        league.needed,
+        season.peers(line),
+        league.level,
+        league.detailed
+    );
+    println!("performance {:?}, price {:?}, wage {:?}", line.performance, line.price, line.wage);
+    for one in season.compared(line) {
+        println!(
+            "  {} {:<20} {:>8}  average {:>8}  better than {}",
+            if one.main { "*" } else { " " },
+            one.key,
+            figure(one.value),
+            figure(one.average),
+            one.percentile.map_or_else(|| "-".to_owned(), |percentile| percentile.to_string())
         );
     }
     Ok(())

@@ -11,6 +11,7 @@ import { describeError, formatDate, formatMoney, formatNumber, formatPercent, fo
 import { ATTRIBUTE_LABELS, type AttributeKey, positionLabel, scoutingText, wagePerPeriodShort } from "./labels";
 import { ClubLogo, PersonFace, PICTURE_SIZE, WithPicture } from "./Picture";
 import { tierClass, type Loaded } from "./ProfileParts";
+import { abilityText } from "./realistic";
 import { playerDetails } from "./scoutApi";
 import {
   type CompareAsk,
@@ -203,7 +204,7 @@ export function ScoutCompare({ position, starter, picks, pool, roles, positions,
                   <option value="">{text.addNone}</option>
                   {addable.map((pick) => (
                     <option key={pick.suggestion.player.uid} value={pick.suggestion.player.uid}>
-                      {pick.suggestion.player.name} · {pick.suggestion.player.currentAbility}
+                      {pick.suggestion.player.name} · {abilityText(pick.suggestion.player.currentAbility)}
                     </option>
                   ))}
                 </select>

@@ -1,7 +1,6 @@
 import {
   Fragment,
   useCallback,
-  useContext,
   useEffect,
   useId,
   useLayoutEffect,
@@ -28,7 +27,7 @@ import { RowMenu, type RowMenuItem } from "./RowMenu";
 import { SkeletonRows } from "./Skeleton";
 import { MAX_COMPARED, type Comparison } from "./useComparison";
 import { modalOpen } from "./useModal";
-import { EditorContext, profileOnTop, ProfileSlotContext, type LeaveGuard } from "./useProfileEditing";
+import { profileOnTop, ProfileSlotContext, useEditor, useFieldsEditor, type LeaveGuard } from "./useProfileEditing";
 
 /** How many rows the list asks for at a time: a page, which the rows scrolled to load whole. */
 const PAGE_ROWS = 100;
@@ -386,7 +385,8 @@ export function ListBrowser<Row extends { uid: number; name: string }>(props: Li
   const [massAsk, setMassAsk] = useState<MassAsk | null>(null);
   // What a row's menu offers depends on the favourites, the comparison and whether the game can be written to.
   const kept = useKept();
-  const { editable, readOnlyNote } = useContext(EditorContext);
+  const contracts = useEditor("contracts");
+  const fields = useFieldsEditor(rowMenu?.entity ?? "player");
   // What a click on a row does, as the list is now: the rows drawn call it.
   const rowClick = useRef<(event: ReactMouseEvent, row: Row, index: number) => void>(() => {});
   useLayoutEffect(() => {
@@ -1372,8 +1372,8 @@ export function ListBrowser<Row extends { uid: number; name: string }>(props: Li
       label: text.massEdit,
       rule: true,
       dialog: true,
-      waiting: !editable,
-      title: editable ? undefined : readOnlyNote,
+      waiting: !fields.editable,
+      title: fields.editable ? undefined : fields.readOnlyNote,
       run: () => setMassAsk({ uids }),
     });
     const { moveSeveral } = setup;
@@ -1383,8 +1383,12 @@ export function ListBrowser<Row extends { uid: number; name: string }>(props: Li
         id: "transfer",
         label: text.transfer,
         dialog: true,
-        waiting: !editable || over,
-        title: !editable ? readOnlyNote : over ? text.transferMost(moveSeveral.most) : undefined,
+        waiting: !contracts.editable || over,
+        title: !contracts.editable
+          ? contracts.readOnlyNote
+          : over
+            ? text.transferMost(moveSeveral.most)
+            : undefined,
         run: () => moveSeveral.run(open.rows),
       });
     }

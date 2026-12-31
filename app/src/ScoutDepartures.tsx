@@ -5,6 +5,7 @@ import { useState } from "react";
 import { fold, formatDate, formatMoney, formatWage } from "./format";
 import { intlLocale } from "./i18n";
 import { scoutingText as text, wagePerPeriodShort } from "./labels";
+import { abilityText } from "./realistic";
 import { departureReasonText, depthLineName, PlayerName, ReplacementButton } from "./ScoutParts";
 import { type ColumnOrder, SortHeader } from "./SortHeader";
 import type { Departure, DepartureAction, FmDate, PlayerSummary } from "./types";
@@ -31,9 +32,9 @@ function sortValue(d: Departure, rank: number, by: DepartureSort): number | stri
     case "age":
       return d.player.age;
     case "ca":
-      return d.player.currentAbility;
+      return d.player.currentAbility || null;
     case "pa":
-      return d.player.potentialAbility;
+      return d.player.potentialAbility || null;
     case "value":
       // Not for sale is worth more than any fee.
       return d.notForSale ? Number.MAX_SAFE_INTEGER : d.value;
@@ -116,7 +117,7 @@ export function ScoutDepartures({
               {header("name", text.departures.columns.player, "col-name")}
               {header("age", text.departures.columns.age, "num")}
               {header("ca", text.columns.ca, "num")}
-              {header("pa", text.columns.pa, "num")}
+              {header("pa", text.columns.pa, "num col-potential")}
               {header("value", text.departures.columns.value, "num")}
               {header("wage", text.departures.columns.wage, "num")}
               {header("contract", text.departures.columns.contract)}
@@ -135,8 +136,8 @@ export function ScoutDepartures({
                   <PlayerName player={d.player} onOpen={onOpen} sub={text.departures.rank(depthLineName(d.line), d.rank)} />
                 </td>
                 <td className="num">{d.player.age ?? text.none}</td>
-                <td className="num scout-ca">{d.player.currentAbility}</td>
-                <td className="num muted">{d.player.potentialAbility}</td>
+                <td className="num scout-ca">{abilityText(d.player.currentAbility)}</td>
+                <td className="num muted col-potential">{abilityText(d.player.potentialAbility)}</td>
                 <td className="num">
                   {d.notForSale ? text.reasons.notForSale("") : d.value === null ? text.none : formatMoney(d.value)}
                 </td>

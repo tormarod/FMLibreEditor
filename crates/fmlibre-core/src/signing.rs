@@ -177,6 +177,7 @@ impl Session {
             (senior_status || young && YOUNGSTERS.contains(&status)) && (young || kind != Some(YOUTH_CONTRACT))
         };
         // The nearest fitting one, and the nearest of all: the distance in ability, and the contract.
+        let ability = self.true_ability(player);
         let mut fitting: Option<(u16, u64)> = None;
         let mut any: Option<(u16, u64)> = None;
         for &element in elements {
@@ -202,7 +203,7 @@ impl Session {
             if !plain {
                 continue;
             }
-            let distance = u16::from_le_bytes([theirs[0], theirs[1]]).abs_diff(player.current_ability);
+            let distance = u16::from_le_bytes([theirs[0], theirs[1]]).abs_diff(ability);
             let nearer = |best: &Option<(u16, u64)>| best.is_none_or(|(nearest, _)| distance < nearest);
             if nearer(&any) {
                 any = Some((distance, contract));

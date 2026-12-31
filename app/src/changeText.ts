@@ -277,6 +277,8 @@ export function changeWords(change: LoggedChange, field: EditField | undefined):
       return { ...sides(formatNumber(change.old), formatNumber(change.new)), summary: text.healed(change.old) };
     case "bans":
       return { ...sides(formatNumber(change.old), formatNumber(change.new)), summary: text.lifted(change.old) };
+    case "recurring_injuries":
+      return { ...sides(formatNumber(change.old), formatNumber(change.new)), summary: text.recurringRemoved(change.old) };
     case "retirement": {
       const day = (value: number) => (value === 0 ? null : formatDate(dateFromNumber(value)));
       return {

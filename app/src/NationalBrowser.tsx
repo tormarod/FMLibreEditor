@@ -68,7 +68,7 @@ import type {
   SquadPlayer,
 } from "./types";
 import { useShownVersion } from "./shownVersion";
-import { EditorContext, useProfileEditing } from "./useProfileEditing";
+import { EditorContext, useEditor, useProfileEditing } from "./useProfileEditing";
 
 /** Which teams the list shows. */
 type Kind = "all" | "men" | "women";
@@ -281,7 +281,7 @@ function NationalProfileView({ team, version, onClose }: NationalProfileViewProp
  * are not covered. Nothing until the app has said how many there are, and nothing for a nation without players.
  */
 function NationDevelopmentLine({ nation, women, version }: { nation: number; women: boolean; version: number }) {
-  const { editable, readOnlyNote, onEdited } = useContext(EditorContext);
+  const { editable, readOnlyNote, onEdited } = useEditor("abilities");
   const [state, setState] = useState<{ players: number; speed: number | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -544,7 +544,9 @@ interface NationalActionsProps {
  * and takes it back. No boost and no Destroy. They wait while the game cannot be written to, and say why.
  */
 function NationalActions({ uid, team, version }: NationalActionsProps) {
-  const { editable, readOnlyNote, onEdited } = useContext(EditorContext);
+  const { editable, onEdited } = useContext(EditorContext);
+  const abilities = useEditor("abilities");
+  const fitness = useEditor("fitness");
   const players = team.players;
   // Whether a write is under way, or done and waiting for the squad to be read again.
   const [busy, setBusy] = useState(false);
@@ -556,19 +558,16 @@ function NationalActions({ uid, team, version }: NationalActionsProps) {
   const injured = players.filter((player) => player.injuries > 0).length;
   const banned = players.filter((player) => player.bans > 0).length;
   const empty = players.length === 0;
-  // What a button's hover text says: why it waits, or else what it does.
-  const hover = (does: string, waiting: string | null) => (!editable ? readOnlyNote : (waiting ?? does));
+  // An action, with why it waits in its hover text, or else what it does.
   const single = (
     action: NationalTeamAction,
     label: string,
     does: string,
     waiting: string | null,
-  ): MenuAction<NationalTeamAction> => ({
-    action,
-    label,
-    title: hover(does, waiting),
-    waiting: !editable || waiting !== null,
-  });
+  ): MenuAction<NationalTeamAction> => {
+    const { editable: open, readOnlyNote } = action === "maxAttributes" ? abilities : fitness;
+    return { action, label, title: open ? (waiting ?? does) : readOnlyNote, waiting: !open || waiting !== null };
+  };
   const best = single("atItsBest", squadText.atItsBest, text.atItsBestTitle, empty ? squadText.empty : null);
   // The single actions, in the order a club's More actions lists them.
   const menu: MenuAction<NationalTeamAction>[] = [
@@ -687,7 +686,6 @@ function NationalActions({ uid, team, version }: NationalActionsProps) {
       <div className="squad-actions">
         <TeamFreezes
           team={team}
-          editable={editable}
           busy={busy}
           onFreeze={(kind, on) => void freeze(kind, on)}
           version={version}
@@ -743,7 +741,7 @@ function NationalSquad({ team, players, captain, viceCaptain, version, actions }
               <th className="num">{columns.age}</th>
               <th>{columns.club}</th>
               <th className="num">{columns.currentAbility}</th>
-              <th className="num">{columns.potentialAbility}</th>
+              <th className="num col-potential">{columns.potentialAbility}</th>
               <th className="num">{squadColumns.condition}</th>
               <th className="num">{squadColumns.matchSharpness}</th>
               <th className="num">{squadColumns.morale}</th>
@@ -791,7 +789,7 @@ function NationalSquad({ team, players, captain, viceCaptain, version, actions }
                   <td className="num">
                     <Ability value={player.currentAbility} />
                   </td>
-                  <td className="num">
+                  <td className="num col-potential">
                     <Ability value={player.potentialAbility} />
                   </td>
                   <td className="num">{percentText(player.condition)}</td>

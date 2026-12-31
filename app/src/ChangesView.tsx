@@ -4,11 +4,11 @@
 // opens its changes. One mass edit can log thousands of changes, so the list, and the changes of a mass edit that is
 // open, are shown a page at a time. The history can grow long, so the list has a search and filters, and what they
 // leave can be exported to a CSV file; a mass edit with a change they leave is listed, opened on those. A change can
-// have a note of the user's, several can be picked and undone together or saved as a template (see `RecipeMenu`), an
-// undone one can be written again (Redo), and marks the user puts in the history sit among the changes, each with an
-// Undo of what was written since.
+// have a note of the user's, several can be picked and undone together or saved as a template (see `RecipeMenu`) or a
+// package (see `PackagesDialog`), an undone one can be written again (Redo), and marks the user puts in the history sit
+// among the changes, each with an Undo of what was written since.
 
-import { Fragment, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { call } from "./api";
 import { changeWords, exportRow, lasting } from "./changeText";
 import {
@@ -28,7 +28,9 @@ import {
   changeMarks,
   clearHistory,
   isStoredFiner,
+  keepPackage,
   noteChange,
+  packageOfChanges,
   redoChange,
   removeMark,
   saveTemplate,
@@ -47,13 +49,24 @@ import {
   exportText,
   fieldLabel,
   massEditText,
+  packageText,
+  automationText,
   profileText,
-  recipeText,
   valueChange,
 } from "./labels";
 import { undoFailureLines } from "./massDraft";
 import { restored, useSnapshot } from "./restore";
-import type { BatchUndo, EditEntity, EditField, ExportReport, LoggedChange, MarkInfo } from "./types";
+import type {
+  BatchUndo,
+  ChangeOrigin,
+  EditEntity,
+  EditField,
+  ExportReport,
+  LoggedChange,
+  MadePackage,
+  MarkInfo,
+} from "./types";
+import { EditorContext } from "./useProfileEditing";
 
 /**
  * The change log of the career the game has loaded: this connection's changes and the earlier ones from the app's
@@ -131,8 +144,8 @@ const COLUMNS = 8;
 /** The most a note on a change, and a mark's name, hold. */
 const NOTE_LENGTH = 80;
 const MARK_LENGTH = 60;
-/** The most a template's name holds. */
-const TEMPLATE_LENGTH = 50;
+/** The most the name of a template or of a package holds. */
+const SAVED_LENGTH = 50;
 
 /** What the name of a change has a mini profile for (see `MiniProfiles`): a player, a member of staff or a club. */
 const MINI_ENTITIES: ReadonlySet<EditEntity> = new Set<EditEntity>(["player", "staff", "club"]);
@@ -160,8 +173,10 @@ function pageOf<T>(rows: readonly T[], page: number): T[] {
  */
 interface Batch {
   id: number;
-  /** What it changed: a mass edit is made in one list. */
-  entity: EditEntity;
+  /** What it changed, each kind once: a mass edit is made in one list, and a package changes any of them. */
+  entities: EditEntity[];
+  /** What wrote it, where it was not by hand: a package or an automation. */
+  origin: ChangeOrigin | null;
   /** Its changes, newest first, as the log has them. */
   changes: LoggedChange[];
   /** The changes the search and the filters leave, in the same order: those shown when it is opened. */
@@ -258,7 +273,8 @@ function entriesOf(log: readonly LoggedChange[], passes: readonly boolean[] | nu
     if (batch === undefined) {
       batch = {
         id: change.batch,
-        entity: change.entity,
+        entities: [],
+        origin: change.origin ?? null,
         changes: [],
         matching: [],
         remaining: 0,
@@ -269,6 +285,9 @@ function entriesOf(log: readonly LoggedChange[], passes: readonly boolean[] | nu
       batches.set(change.batch, batch);
     }
     batch.changes.push(change);
+    if (!batch.entities.includes(change.entity)) {
+      batch.entities.push(change.entity);
+    }
     if (passed) {
       batch.matching.push(change);
       if (batch.matching.length === 1) {
@@ -295,7 +314,7 @@ function entriesOf(log: readonly LoggedChange[], passes: readonly boolean[] | nu
 function fieldNames(batch: Batch): string[] {
   const names = new Set<string>();
   for (let at = batch.changes.length - 1; at >= 0; at--) {
-    names.add(fieldLabel(batch.entity, batch.changes[at].field));
+    names.add(fieldLabel(batch.changes[at].entity, batch.changes[at].field));
   }
   return [...names];
 }
@@ -328,6 +347,7 @@ interface BatchView {
 
 /** The table of the career's changes, earlier ones included. It reads the log again whenever it is shown. */
 export function ChangesView({ log, error, reload, onUndone, filter, onFilter }: ChangesViewProps) {
+  const { openPackages, openAutomations } = useContext(EditorContext);
   const { fields, error: fieldsError } = useFieldIndex();
   const [undoing, setUndoing] = useState(false);
   // Whether the question before clearing the history is up, and whether the clearing is under way.
@@ -698,11 +718,11 @@ export function ChangesView({ log, error, reload, onUndone, filter, onFilter }: 
                 {text.undoPicked}
               </button>
               {/* The picked changes stay picked: Clear stands between the button and what saving came to. */}
-              <TemplateSave ids={pickedIds} disabled={undoing}>
+              <SaveChanges ids={pickedIds} template disabled={undoing}>
                 <button type="button" disabled={undoing} onClick={() => setPicked(NO_PICKS)}>
                   {text.clearPicked}
                 </button>
-              </TemplateSave>
+              </SaveChanges>
             </>
           ) : (
             pickedOutcome !== null && <BatchOutcomeNote outcome={pickedOutcome} />
@@ -770,6 +790,16 @@ export function ChangesView({ log, error, reload, onUndone, filter, onFilter }: 
               ) : (
                 <button type="button" ref={markButton} className="mark-button" onClick={() => setMarking(true)}>
                   {text.mark}
+                </button>
+              )}
+              {openPackages && (
+                <button type="button" className="packages-button" aria-haspopup="dialog" onClick={openPackages}>
+                  {packageText.button}
+                </button>
+              )}
+              {openAutomations && (
+                <button type="button" className="automations-button" aria-haspopup="dialog" onClick={openAutomations}>
+                  {automationText.button}
                 </button>
               )}
               <ExportToggle
@@ -909,7 +939,7 @@ export function ChangesView({ log, error, reload, onUndone, filter, onFilter }: 
                         open={opened}
                         filtering={filtering}
                         undoing={undoing}
-                        template={opened && holdsValues(batch, fields)}
+                        saves={opened ? { template: holdsValues(batch, fields) } : null}
                         outcome={outcomes[batch.id]}
                         onToggle={toggle}
                         onUndo={undoWholeBatch}
@@ -999,36 +1029,43 @@ function Pager({ label, page, total, onPage }: PagerProps) {
  * another of the game's objects. A transfer or a rename is none; the app has the last word (see `save_template`).
  */
 function holdsValues(batch: Batch, fields: ReadonlyMap<string, EditField> | null): boolean {
-  if (fields === null || !["player", "staff", "club"].includes(batch.entity)) {
+  const [entity, another] = batch.entities;
+  if (fields === null || another !== undefined || !["player", "staff", "club"].includes(entity)) {
     return false;
   }
   return batch.changes.every((change) => {
     const field = fields.get(`${change.entity}:${change.field}`);
-    return change.entity === batch.entity && field !== undefined && field.kind !== "pointer";
+    return field !== undefined && field.kind !== "pointer";
   });
 }
 
-interface TemplateSaveProps {
-  /** The changes whose values the template gets. */
+interface SaveChangesProps {
+  /** The changes whose values it gets. */
   ids: readonly number[];
+  /** Whether they can make a template: values of one kind of thing (see `holdsValues`). A package takes any. */
+  template: boolean;
   disabled: boolean;
   /** What stands between the button and what saving came to. */
   children?: ReactNode;
 }
 
 /**
- * Save as template: the button, the box for the template's name once it is pressed, and what saving came to, said
- * until the changes it is made of are others. For the picked changes and for a mass edit that is open; the templates
- * are used in the profiles (see `RecipeMenu`).
+ * Save as: the button, the box for a name once it is pressed with a button for a template and one for a package, and
+ * what saving came to, said until the changes it is made of are others. For the picked changes and for a mass edit
+ * that is open. A template has their values, to give to anyone (see `RecipeMenu`); a package has the changes
+ * themselves, for the same people and clubs in any career (see `PackagesDialog`).
  */
-function TemplateSave({ ids, disabled, children }: TemplateSaveProps) {
+function SaveChanges({ ids, template, disabled, children }: SaveChangesProps) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   // What the last save came to, and the changes it was about.
-  const [outcome, setOutcome] = useState<{ of: string; saved?: string; error?: string } | null>(null);
+  const [outcome, setOutcome] = useState<{ of: string; saved?: string; made?: MadePackage; error?: string } | null>(
+    null,
+  );
   const button = useRef<HTMLButtonElement>(null);
   const of = ids.join(" ");
   const said = outcome !== null && outcome.of === of ? outcome : null;
+  const wanted = name.trim();
 
   const close = () => {
     setOpen(false);
@@ -1036,19 +1073,40 @@ function TemplateSave({ ids, disabled, children }: TemplateSaveProps) {
     requestAnimationFrame(() => button.current?.focus());
   };
 
-  const save = async () => {
-    const wanted = name.trim();
+  const save = async (as: "template" | "package") => {
     if (wanted === "") {
       return;
     }
     try {
-      await saveTemplate(wanted, [...ids]);
-      setOutcome({ of, saved: wanted });
+      if (as === "template") {
+        await saveTemplate(wanted, [...ids]);
+        setOutcome({ of, saved: wanted });
+      } else {
+        const made = await packageOfChanges(ids);
+        await keepPackage({ ...made.package, name: wanted });
+        setOutcome({ of, saved: wanted, made });
+      }
       close();
     } catch (e) {
       setOutcome({ of, error: describeError(e) });
     }
   };
+
+  const saveButton = (as: "template" | "package", label: string, title: string) => (
+    <button
+      // Enter in the box presses the first of the two.
+      type={as === "template" || !template ? "submit" : "button"}
+      className={`save-${as}`}
+      disabled={wanted === ""}
+      data-tip={title}
+      onClick={(e) => {
+        e.preventDefault();
+        void save(as);
+      }}
+    >
+      {label}
+    </button>
+  );
 
   return (
     <>
@@ -1057,7 +1115,7 @@ function TemplateSave({ ids, disabled, children }: TemplateSaveProps) {
           className="saved-form template-form"
           onSubmit={(e) => {
             e.preventDefault();
-            void save();
+            void save(template ? "template" : "package");
           }}
           onKeyDown={(e) => {
             if (e.key === "Escape") {
@@ -1069,15 +1127,14 @@ function TemplateSave({ ids, disabled, children }: TemplateSaveProps) {
           <input
             autoFocus
             value={name}
-            maxLength={TEMPLATE_LENGTH}
-            placeholder={text.templatePlaceholder}
-            aria-label={text.templatePlaceholder}
+            maxLength={SAVED_LENGTH}
+            placeholder={text.saveName}
+            aria-label={text.saveName}
             spellCheck={false}
             onChange={(e) => setName(e.currentTarget.value)}
           />
-          <button type="submit" disabled={name.trim() === ""}>
-            {text.saveTemplateButton}
-          </button>
+          {template && saveButton("template", text.asTemplate, text.asTemplateTitle)}
+          {saveButton("package", text.asPackage, text.asPackageTitle)}
         </form>
       ) : (
         <button
@@ -1085,13 +1142,12 @@ function TemplateSave({ ids, disabled, children }: TemplateSaveProps) {
           ref={button}
           className="template-button"
           disabled={disabled}
-          data-tip={text.saveTemplateTitle(recipeText.button)}
           onClick={() => {
             setOpen(true);
             setOutcome(null);
           }}
         >
-          {text.saveTemplate}
+          {text.saveAs}
         </button>
       )}
       {children}
@@ -1102,7 +1158,13 @@ function TemplateSave({ ids, disabled, children }: TemplateSaveProps) {
           </span>
         ) : (
           <span className="template-saved" role="status">
-            {text.templateSaved(said.saved ?? "")}
+            {[
+              text.templateSaved(said.saved ?? ""),
+              said.made && said.made.left > 0 && packageText.left(said.made.left),
+              said.made && said.made.newgens > 0 && packageText.newgens(said.made.newgens),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </span>
         ))}
     </>
@@ -1113,8 +1175,8 @@ interface BatchRowProps {
   batch: Batch;
   /** Whether its changes are shown under it. */
   open: boolean;
-  /** Whether Save as template is offered: it is open, and its changes are values a template can hold. */
-  template: boolean;
+  /** While it is open: whether its changes can be saved as a template too, not only as a package. */
+  saves: { template: boolean } | null;
   /** Whether a search or a filter is on: the row then says how many of its changes they leave. */
   filtering: boolean;
   /** Whether any undo is under way: one at a time. */
@@ -1126,12 +1188,18 @@ interface BatchRowProps {
 }
 
 /** A mass edit as one row: what it changed, how much of it is still in place, its Undo and the toggle for its changes. */
-function BatchRow({ batch, open, template, filtering, undoing, outcome, onToggle, onUndo }: BatchRowProps) {
+function BatchRow({ batch, open, saves, filtering, undoing, outcome, onToggle, onUndo }: BatchRowProps) {
   const ids = useMemo(() => batch.changes.map((change) => change.id), [batch.changes]);
   // The newest change gives the time: the mass edit is as old as its last write.
   const newest = batch.changes[0];
   // A mass edit made before this connection is dated as an old one is: it may be days old.
   const earlier = batch.changes.every((change) => change.earlier);
+  const words =
+    batch.origin === null
+      ? { tag: text.batch, undo: text.undoBatch }
+      : batch.origin.kind === "package"
+        ? { tag: text.packageTag, undo: packageText.undo }
+        : { tag: automationText.tag, undo: automationText.undo };
 
   return (
     <tr className={batch.remaining === 0 ? "batch-row undone" : "batch-row"}>
@@ -1142,9 +1210,13 @@ function BatchRow({ batch, open, template, filtering, undoing, outcome, onToggle
       </td>
       <td className="col-person col-batch" colSpan={2}>
         <div className="name">
-          {batch.fields.join(", ")}
-          <span className="tag kind">{text.kinds[batch.entity]}</span>
-          <span className="tag batch">{text.batch}</span>
+          {batch.origin?.name ?? batch.fields.join(", ")}
+          {batch.entities.map((entity) => (
+            <span key={entity} className="tag kind">
+              {text.kinds[entity]}
+            </span>
+          ))}
+          <span className="tag batch">{words.tag}</span>
           {earlier && (
             <span className="tag earlier" data-tip={text.earlierTitle}>
               {text.earlierTag}
@@ -1156,9 +1228,9 @@ function BatchRow({ batch, open, template, filtering, undoing, outcome, onToggle
           <div className="sub batch-matching">{text.batchMatching(batch.matching.length, batch.changes.length)}</div>
         )}
         {batch.notInGame > 0 && <div className="sub in-game missing">{text.batchNotInGame(batch.notInGame)}</div>}
-        {template && (
+        {saves !== null && (
           <div className="batch-template">
-            <TemplateSave ids={ids} disabled={undoing} />
+            <SaveChanges ids={ids} template={saves.template} disabled={undoing} />
           </div>
         )}
       </td>
@@ -1176,7 +1248,7 @@ function BatchRow({ batch, open, template, filtering, undoing, outcome, onToggle
               data-tip={text.undoBatchTitle(batch.undoable)}
               onClick={() => onUndo(batch.id)}
             >
-              {text.undoBatch}
+              {words.undo}
             </button>
           )}
           <button type="button" className="batch-toggle" aria-expanded={open} onClick={() => onToggle(batch.id)}>

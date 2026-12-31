@@ -6,6 +6,7 @@
 mod addressables;
 mod affiliates;
 mod arranged;
+mod automations;
 mod backroom;
 mod best_eleven;
 mod bonds;
@@ -50,6 +51,7 @@ mod next_sale;
 mod object_pool;
 mod outlook;
 mod own_memory;
+mod packages;
 mod payment;
 mod pending;
 mod people;
@@ -57,6 +59,7 @@ mod players;
 mod prize_money;
 mod profile;
 mod promises;
+mod realistic;
 mod recipes;
 mod records;
 mod registration;
@@ -66,8 +69,11 @@ pub mod rtti;
 mod rules;
 mod save_file;
 mod scan;
+mod scenarios;
 mod scout_lists;
+mod scout_reports;
 mod scouting;
+mod season_stats;
 mod selection;
 mod session;
 mod signing;
@@ -94,6 +100,7 @@ mod typical;
 mod unity;
 mod vision;
 mod watch;
+mod whom;
 mod windows;
 mod wonderkids;
 mod work_permit;
@@ -101,6 +108,10 @@ mod youth_intake;
 
 pub use affiliates::{AFFILIATIONS, Affiliation, AffiliationTerms, BENEFITS, MOST_PAID};
 pub use arranged::{Arranged, ArrangedPlan, LoanDeal, TransferDeal, season_loan_end};
+pub use automations::{
+    Automation, AutomationDraft, AutomationError, Automations, Calendar, Job, Limit, MOST_AUTOMATIONS, MOST_MONTHS,
+    Refusal, Run, TeamStep, When,
+};
 pub use backroom::{BACKROOM_JOBS, BackroomPick, BackroomPlace, BackroomPlan, BackroomRequest, usual_places};
 pub use best_eleven::{
     Averages, BestEleven, ElevenPick, ElevenPlace, ElevenSquad, MOST_RANKED, PlaceFit, Raise, Ranked, Spare, SquadPlan,
@@ -140,7 +151,7 @@ pub use export::{ChangeRow, ExportFormat, ExportHeader, Exported, export_changes
 pub use familiarity::{Familiarity, TacticsPlan, TacticsSet, TrainingHistory};
 pub use filter::{
     AttributeBound, ClubFilter, PlayerFilter, PlayerListFilter, PlayerOrder, PlayerSort, StaffFilter, StaffOrder,
-    StaffSort, StrongFoot, sort_players, sort_players_by, sort_staff, sort_staff_by,
+    StaffSort, StatBound, StrongFoot, sort_players, sort_players_by, sort_staff, sort_staff_by,
 };
 pub use fixtures::{FixtureError, Fixtures, Match};
 pub use formations::{FORMATIONS, FormationFit, FormationPlayer, formation_name};
@@ -159,7 +170,7 @@ pub use locate::{
     search_retirement_manager,
 };
 pub use mass::{Operation, Plan, Planned, Skipped};
-pub use medical::{Ban, HealPlan, Healed, Injury, LiftPlan, Lifted};
+pub use medical::{Ban, HealPlan, Healed, Injury, LiftPlan, Lifted, RecurringInjury, RecurringPlan, RecurringRemoved};
 pub use names::{LONGEST_PERSON_NAME, NameChange, NameKind, PersonNames};
 pub use national::{
     FederationMember, NationDetails, NationalIndex, NationalSide, NationalTeamSummary, NationalUnavailable,
@@ -170,6 +181,10 @@ pub use object_pool::ObjectPool;
 pub use outlook::{
     Character, FutureProfile, FutureYear, NEAR_POTENTIAL, Outlook, Prospect, Recent, Scenario, TraitEffect, ValueModel,
     YEARS_AHEAD, YearAhead, decides_growth, future_profile, value_ahead,
+};
+pub use packages::{
+    EachPart, FOREIGNERS, GroupPart, LeftAlone, MOST_IN_GROUP, MOST_NAMED, MOST_PARTS, Missing, One, Package,
+    PackageError, PackagePlan, Part, PartPlan, PlannedRule, RulePart, SaveLists,
 };
 pub use payment::{
     Bonus, BonusFor, BuyBack, Feat, INSTALMENT_MONTHS, Instalments, MOST_BONUSES, MOST_COUNT, MOST_SHARE,
@@ -190,6 +205,7 @@ pub use profile::{
     layout_for, layout_lender, layout_of, profile_for, profile_text,
 };
 pub use promises::{Promise, PromiseEdit, PromiseSet, PromiseState};
+pub use realistic::{ABILITY_BAND, ChangeGroup, Counted, GroupCount, RealisticRules, SeenAbility, count_changes};
 pub use recipes::{Recipe, recipe_template, recipes};
 pub use registration::{
     Eligibility, Eligible, LimitOnPlayer, ListKind, ListTeam, RegistrationPlan, RegistrationSet, SquadList, SquadLists,
@@ -204,14 +220,22 @@ pub use rules::{
 };
 pub use save_file::{LoadedSave, SaveFile};
 pub use scan::{ArrayCandidate, ScanOptions, VtableCount, scan_object_arrays};
+pub use scenarios::{
+    AmountAsked, AmountKind, CareerScenario, PlaceAsked, ScenarioAsks, ScenarioOrder, ScenarioPlace, scenarios,
+};
 pub use scout_lists::{
     KIND_MOST, KindCount, OPPORTUNITY_KINDS, Opportunities, Opportunity, OpportunityKind, OpportunityRequest,
     POOL_MOST, Similar, SimilarPlayer, SimilarRequest, Starter, Why,
 };
+pub use scout_reports::{MOST_KNOWN, MOST_STARS, ScoutsBound, ScoutsSay, ScoutsView, WELL_KNOWN, fill_scouted};
 pub use scouting::{
     Buyer, ClubTactic, ElevenOf, Fitting, LIKELY, Line, NOT_FOR_SALE, Phase, Purpose, ROLES, Reason, Role,
     RoleAttribute, RoleFit, SCOUT_POSITIONS, ScoutError, ScoutOrder, ScoutPosition, ScoutRequest, Scouted, Side,
     Suggestion, TacticSlot, role, role_fit, role_of_mask, roles_at, scout_position,
+};
+pub use season_stats::{
+    Compared, LeagueChoice, LeagueSeason, MatchKind, Performer, PerformerOrder, PerformerRequest, Performers, STATS,
+    SeasonLine, SeasonPlayer, SeasonRow, SeasonStats, Stat, StatGroup, Strength, fill_season,
 };
 pub use session::{
     ArraySource, FinanceClass, IGNORE_PROFILES, SaveVouched, Session, SessionError, find_game, profiles_ignored,
@@ -242,7 +266,7 @@ pub use substitutes::{
 };
 pub use tactical_areas::area_options;
 pub use templates::{
-    Change as TemplateChange, Condition, Fields as TemplateFields, Kept, LeftOut, ListStep, MOST_STEPS, MassPlan,
+    AGES, Change as TemplateChange, Condition, Fields as TemplateFields, Kept, LeftOut, ListStep, MOST_STEPS, MassPlan,
     Ready, Step, Subject, Template, TemplateError, TemplatePlan, Unmet, Who,
 };
 pub use tendencies::{MOST_TENDENCY, TENDENCIES, Tendency, TendencySet};
@@ -261,6 +285,7 @@ pub use watch::{
     Keeps, MOST_LISTS, MOST_NOTICES, MOST_WATCHED, Notice, NoticeKind, OwnClub, Told, Watch, WatchList, Watched,
     WatchedRow, World,
 };
+pub use whom::{Division, Named, Places, Whom, top_leagues};
 pub use windows::{TransferWindow, WindowChange, WindowKind};
 pub use wonderkids::{
     Gained, SALE_YEARS, Talent, Wonderkid, WonderkidOrder, WonderkidRequest, Wonderkids, YouthClub, YouthNation,

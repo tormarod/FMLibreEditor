@@ -8,6 +8,7 @@ import { InfoTip } from "./InfoTip";
 import { profileText, scoutingText as text, wagePerPeriodShort } from "./labels";
 import { ClubLogo, PersonFace, PICTURE_SIZE, WithPicture } from "./Picture";
 import { tierOf } from "./PositionPitch";
+import { abilityText } from "./realistic";
 import { MoreButton } from "./WatchMenu";
 import type {
   DepartureReason,
@@ -250,7 +251,13 @@ export function whyText(why: Why): string {
     return why.code;
   }
   const shown = (value: number | null) =>
-    value === null ? "" : MONEY_WHY.has(why.code) ? shortMoney(value) : String(Math.round(value));
+    value === null
+      ? ""
+      : MONEY_WHY.has(why.code)
+        ? shortMoney(value)
+        : why.code === "wonderkid"
+          ? abilityText(value)
+          : String(Math.round(value));
   return say(shown(why.value), why.against === null ? null : shortMoney(why.against));
 }
 

@@ -263,6 +263,16 @@ export const changesText = strings.changes;
 export const massEditText = strings.massEdit;
 export const templateText = strings.templates;
 
+/** Scenarios and packages: the dialog, and what the parts of a package say. */
+export const packageText = strings.packages;
+export const automationText = strings.automations;
+
+/** The realistic career mode: its dialog, and what is said where it keeps something from the user. */
+export const realisticText = strings.realistic;
+
+/** What the user's scouts make of players, in the player list and the profiles (see `scoutReports.tsx`). */
+export const scoutsText = strings.scouts;
+
 /** Exporting players to a file: the button and the dialog. */
 export const exportText = strings.export;
 
@@ -451,6 +461,9 @@ export const shapingText = strings.shaping;
 
 /** A player's development: the Development tab of his profile, the note under his abilities, a squad's changes. */
 export const progressText = strings.progress;
+
+/** What the players did this season: the Statistics tab, and the figures in the lists (see `seasonStats.ts`). */
+export const seasonText = strings.season;
 
 /** Development speed: the select in the Development tab, a squad and a national team (see `DevelopmentSpeed`). */
 export const developmentText = strings.development;

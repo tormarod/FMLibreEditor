@@ -1,7 +1,7 @@
 // Above the attributes of a player or a member of staff while the profile is read: Max attributes, which sets every one
 // of them to its best at once, the box that freezes them, and the Recipes button (see `RecipeMenu`).
 
-import { useContext, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   changeLog,
   freezeAttributes,
@@ -20,7 +20,7 @@ import { FreezeRulesButton } from "./FreezeRulesDialog";
 import { isGoalkeeper } from "./playerAttributes";
 import { RecipeMenu } from "./RecipeMenu";
 import type { PlayerDetails, StaffDetails } from "./types";
-import { EditorContext, useEditSession } from "./useProfileEditing";
+import { useEditor, useEditSession } from "./useProfileEditing";
 
 /** What the last Max attributes, or the undo of it, came to. */
 interface Outcome {
@@ -48,7 +48,7 @@ export function AttributeActions({
 }: { entity: "player"; details: PlayerDetails } | { entity: "staff"; details: StaffDetails }) {
   const uid = details.uid;
   const staff = entity === "staff";
-  const { editable, readOnlyNote, onEdited } = useContext(EditorContext);
+  const { editable, readOnlyNote, onEdited } = useEditor("abilities");
   const editing = useEditSession() !== null;
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);

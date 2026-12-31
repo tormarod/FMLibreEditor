@@ -357,7 +357,7 @@ A monochrome page of cool paper and near-black ink, with a handful of inks that 
 - **Hairline** (hairline): 1px rules between rows and around quiet frames.
 - **Frame** (frame): 1px outlines of buttons, inputs, tags and the profile's left edge.
 - **Muted Ink** (ink-muted): small print, labels, column heads, the sub-line of a row.
-- **Ink Soft / Ink Faint** (ink-soft, ink-faint): washes of ink for a pressed Compare toggle, a mass-edit row, the best value in a comparison.
+- **Ink Soft / Ink Faint** (ink-soft, ink-faint): washes of ink for a pressed Compare toggle, a mass-edit row, the best value in a comparison, and the attributes a role asks for: Ink Soft with a filled mark and a bold name for a key one, Ink Faint with an outlined mark for a preferable one.
 - **Scrim** (scrim / night-scrim): dims the app behind a dialog.
 
 ### Named Rules

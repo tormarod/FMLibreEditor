@@ -17,9 +17,10 @@ import { applyEdits, readValues } from "./editing";
 import { fieldTable } from "./fieldTables";
 import { describeError } from "./format";
 import { focusControl } from "./inputFocus";
-import { editText, fieldLabel } from "./labels";
+import { editText, fieldLabel, realisticText } from "./labels";
 import { GOALKEEPER_RATING } from "./playerAttributes";
-import type { EditEntity, EditField, FieldValues, FmDate, LoggedChange } from "./types";
+import { useRealistic } from "./realistic";
+import type { ChangeGroup, EditEntity, EditField, FieldValues, FmDate, LoggedChange } from "./types";
 
 /** What the app tells the profiles about editing. */
 export interface EditorState {
@@ -45,6 +46,9 @@ export interface EditorState {
   givesPermits: boolean;
   /** Whether it can look for the best staff a club can have. */
   findsStaff: boolean;
+  /** Whether it can read what the players did this season, and what the user's scouts report of them. */
+  readsSeasons: boolean;
+  readsScouts: boolean;
   /** The day the game is on; null where it cannot be read. */
   gameDate: FmDate | null;
   /** Called after changes were written or undone: the lists, the open profile and the change log read again. */
@@ -53,6 +57,10 @@ export interface EditorState {
   openFreezes?: () => void;
   /** Opens the templates, to make and change them; none outside the app's window. */
   openTemplates?: () => void;
+  /** Opens the scenarios and the packages (see `PackagesDialog`); none while the game cannot be written to. */
+  openPackages?: () => void;
+  /** Opens the career's automations (see `AutomationsDialog`); none while the game cannot be written to. */
+  openAutomations?: () => void;
 }
 
 export const EditorContext = createContext<EditorState>({
@@ -67,9 +75,32 @@ export const EditorContext = createContext<EditorState>({
   changesWindows: false,
   givesPermits: false,
   findsStaff: false,
+  readsSeasons: false,
+  readsScouts: false,
   gameDate: null,
   onEdited: () => {},
 });
+
+/**
+ * What the app tells about editing, for what writes changes of `group`: nothing can be edited there while the realistic
+ * career mode closes the group, and the note says so.
+ */
+export function useEditor(group: ChangeGroup): EditorState {
+  const editor = useContext(EditorContext);
+  const { closed } = useRealistic();
+  return editor.editable && closed.includes(group)
+    ? { ...editor, editable: false, readOnlyNote: realisticText.closed }
+    : editor;
+}
+
+/** The same for what changes any field of `entity`: nothing can be edited once the user has closed all of them. */
+export function useFieldsEditor(entity: EditEntity): EditorState {
+  const editor = useContext(EditorContext);
+  const closed = useClosedFields(entity);
+  return editor.editable && closed.all
+    ? { ...editor, editable: false, readOnlyNote: realisticText.closed }
+    : editor;
+}
 
 /** The inputs of the profile being edited (header and body), for the components that draw them. */
 export interface EditSession {
@@ -99,10 +130,46 @@ export interface ShownValues {
    * does nothing: the game cannot be written to, the profile is still being read, or it is being edited already.
    */
   start: ((field: string) => void) | null;
+  /** The fields a click does nothing for: the realistic career mode closes or hides them. */
+  closed: ReadonlySet<string>;
 }
 
 /** The same of the profile around the reader. */
-export const ShownValuesContext = createContext<ShownValues>({ saved: NONE_SAVED, start: null });
+export const ShownValuesContext = createContext<ShownValues>({ saved: NONE_SAVED, start: null, closed: NONE_SAVED });
+
+/** What the realistic career mode closes of a profile: nothing until its fields are read. */
+interface ClosedFields {
+  fields: ReadonlySet<string>;
+  /** Whether that is every field there is. */
+  all: boolean;
+}
+
+const NONE_CLOSED: ClosedFields = { fields: NONE_SAVED, all: false };
+
+function useClosedFields(entity: EditEntity): ClosedFields {
+  const rules = useRealistic();
+  const [closed, setClosed] = useState(NONE_CLOSED);
+  useEffect(() => {
+    if (!rules.on) {
+      setClosed(NONE_CLOSED);
+      return;
+    }
+    let current = true;
+    fieldTable(entity).then(
+      (table) => {
+        const fields = new Set(table.filter((field) => field.closed).map(({ key }) => key));
+        if (current) {
+          setClosed({ fields, all: fields.size === table.length });
+        }
+      },
+      () => {},
+    );
+    return () => {
+      current = false;
+    };
+  }, [entity, rules]);
+  return closed;
+}
 
 /** How long a value just written stays lit: as long as the flash of App.css (`--motion-flash`), and a little more. */
 const SAVED_MS = 1300;
@@ -125,7 +192,10 @@ export interface Report {
 }
 
 export interface ProfileEditing {
-  /** False when Windows did not allow writing: the profile then has no Edit button. */
+  /**
+   * False when Windows did not allow writing, or the realistic career mode closes all there is to edit: the profile
+   * then has no Edit button.
+   */
   editable: boolean;
   stage: Stage;
   /** The inputs, while editing. */
@@ -140,8 +210,9 @@ export interface ProfileEditing {
   confirming: boolean;
   applying: boolean;
   report: Report | null;
-  /** The fields the last Apply wrote, for a moment after it (see `ShownValues`). */
+  /** The fields the last Apply wrote, for a moment after it, and those that are closed (see `ShownValues`). */
   saved: ReadonlySet<string>;
+  closed: ReadonlySet<string>;
   /** The Edit button, so that focus can come back to it. */
   editButton: RefObject<HTMLButtonElement | null>;
   /** Reads the field table and the values, then shows the inputs; the one of `field`, where it is given, gets focus. */
@@ -253,7 +324,8 @@ export function profileOnTop(): ProfileKeys | null {
 
 /** The editing of the player, member of staff or club `uid`, as `entity` says. Mount it with `key={uid}`. */
 export function useProfileEditing(entity: EditEntity, uid: number): ProfileEditing {
-  const { editable, onEdited } = useContext(EditorContext);
+  const { editable, onEdited } = useFieldsEditor(entity);
+  const closed = useClosedFields(entity);
   const slot = useContext(ProfileSlotContext);
   const front = slot?.front ?? true;
   const hold = slot?.hold;
@@ -532,6 +604,7 @@ export function useProfileEditing(entity: EditEntity, uid: number): ProfileEditi
     applying,
     report,
     saved,
+    closed: closed.fields,
     editButton,
     begin,
     apply,

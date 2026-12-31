@@ -45,7 +45,9 @@ use crate::edit::{EditError, Entity, Field, Kind, Scale, Target, lower_is_better
 use crate::health::Lock;
 use crate::mass::{ONE_AT_A_TIME, Operation, Planned, Skipped, Verdict};
 use crate::medical::HealPlan;
+use crate::national::NationalTeamSummary;
 use crate::players::{PLAYABLE_RATING, PlayerSummary};
+use crate::realistic::ChangeGroup;
 use crate::retirement::{Planned as Retirements, RetirementPlan};
 use crate::session::Session;
 use crate::staff::{STAFF_ATTRIBUTE_GROUPS, StaffSummary};
@@ -57,6 +59,11 @@ pub const MOST_CONDITIONS: usize = 10;
 
 /// The condition on someone's age, which is no field.
 const AGE: &str = "age";
+
+/// The field an age is set through, and the ages it may be set to: from the youngest the game has players of to where
+/// [`MOST_YEARS`](crate::mass::MOST_YEARS) still reach everyone it is likely to be asked of.
+pub(crate) const DATE_OF_BIRTH: &str = "date_of_birth";
+pub const AGES: std::ops::RangeInclusive<i64> = 14..=70;
 
 /// The two abilities, the first of which is never above the second.
 const ABILITY: &str = "current_ability";
@@ -231,6 +238,8 @@ pub enum Change {
     AtLeastByAge(Vec<(u16, i64)>),
     /// Moves a date by this many years.
     AddYears(i64),
+    /// Makes someone this old: his date of birth moves by whole years, and keeps its day.
+    YearsOld(i64),
     /// A date made to run until this many years after the game's date at least, by whole years (see
     /// [`Operation::AtLeastByYears`]).
     YearsAhead(i64),
@@ -271,6 +280,17 @@ impl Change {
                 Operation::AtLeast { value: stored(shown) }
             }
             Change::AddYears(years) => Operation::AddYears { years },
+            Change::YearsOld(age) => {
+                if field.key != DATE_OF_BIRTH {
+                    return Err(unsupported("only a date of birth is set by an age"));
+                }
+                if !AGES.contains(&age) {
+                    let (min, max) = (*AGES.start(), *AGES.end());
+                    return Err(EditError::OutOfRange { field: field.key.clone(), value: age, min, max });
+                }
+                let now = facts.age.ok_or_else(|| unsupported("the player's age is not known"))?;
+                Operation::AddYears { years: i64::from(now) - age }
+            }
             Change::YearsAhead(years) => {
                 let day = facts.today.and_then(|today| today.plus_years(years));
                 let day = day.ok_or_else(|| unsupported("the in-game date is not known"))?;
@@ -280,28 +300,32 @@ impl Change {
     }
 }
 
-/// The player, member of staff or club a template is applied to, as the lists have it.
+/// The player, member of staff, club or national team changes are worked out for, as the lists have it.
 #[derive(Debug, Clone, Copy)]
 pub enum Subject<'a> {
     Player(&'a PlayerSummary),
     Staff(&'a StaffSummary),
     Club(&'a ClubSummary),
+    /// A national team, which only a package has changes for (see `packages.rs`).
+    NationalTeam(&'a NationalTeamSummary),
 }
 
 impl Subject<'_> {
-    fn target(&self) -> Target {
+    pub(crate) fn target(&self) -> Target {
         match self {
             Subject::Player(player) => player.target(),
             Subject::Staff(member) => member.target(),
             Subject::Club(club) => club.target(),
+            Subject::NationalTeam(team) => team.target(),
         }
     }
 
-    fn name(&self) -> &str {
+    pub(crate) fn name(&self) -> &str {
         match self {
             Subject::Player(player) => &player.name,
             Subject::Staff(member) => &member.name,
             Subject::Club(club) => &club.name,
+            Subject::NationalTeam(team) => &team.name,
         }
     }
 
@@ -312,7 +336,7 @@ impl Subject<'_> {
                 Facts { age: player.age, goalkeeper, today }
             }
             Subject::Staff(member) => Facts { age: member.age, goalkeeper: false, today },
-            Subject::Club(_) => Facts { today, ..Facts::default() },
+            Subject::Club(_) | Subject::NationalTeam(_) => Facts { today, ..Facts::default() },
         }
     }
 }
@@ -444,7 +468,6 @@ impl<'a> Ready<'a> {
     }
 
     /// The fields the steps name that the editor writes nobody's of, and why.
-    #[cfg(test)]
     pub(crate) fn closed(&self) -> &[(String, EditError)] {
         &self.closed
     }
@@ -518,9 +541,49 @@ impl<'a> Ready<'a> {
         }
     }
 
+    /// How many fields the steps change.
+    pub(crate) fn asked(&self) -> usize {
+        let mut places: Vec<usize> = self.steps.iter().flat_map(|step| &step.places).copied().collect();
+        places.sort_unstable();
+        places.dedup();
+        places.len()
+    }
+
     /// Whether the template may be for `subject`, by what is known of him without a look at the game: his age.
     pub fn may_be_for(&self, subject: &Subject<'_>) -> bool {
-        self.unmet(&subject.facts(self.today), None).is_empty()
+        self.may_be_for_over(subject, &|_| None)
+    }
+
+    /// The same once changes planned before leave some of his values as `made` says (see
+    /// [`Session::plan_template_over`]).
+    pub(crate) fn may_be_for_over(&self, subject: &Subject<'_>, made: &dyn Fn(&str) -> Option<i64>) -> bool {
+        self.unmet(&self.facts(subject, made), None).is_empty()
+    }
+
+    /// What the steps go by for `subject`, whose date of birth may be another by then.
+    fn facts(&self, subject: &Subject<'_>, made: &dyn Fn(&str) -> Option<i64>) -> Facts {
+        let facts = subject.facts(self.today);
+        match made(DATE_OF_BIRTH).and_then(FmDate::from_number) {
+            Some(born) => Facts { age: self.today.and_then(|today| born.age_on(today)), ..facts },
+            None => facts,
+        }
+    }
+
+    /// Takes the fields `single` says are changed one person at a time out of the steps, and counts them among the ones
+    /// the editor writes nobody's of.
+    pub(crate) fn leave_out(&mut self, single: impl Fn(&Field) -> bool) {
+        let Self { fields, steps, closed, .. } = self;
+        for step in steps {
+            step.places.retain(|&place| {
+                let field = &fields[place];
+                let out = single(field);
+                if out && !closed.iter().any(|(key, _)| *key == field.key) {
+                    let err = EditError::Unsupported { field: field.key.clone(), reason: ONE_AT_A_TIME };
+                    closed.push((field.key.clone(), err));
+                }
+                !out
+            });
+        }
     }
 
     /// Whether the template has the step `wanted`.
@@ -578,6 +641,13 @@ pub struct LeftOut {
     pub reason: String,
     pub code: &'static str,
     pub params: BTreeMap<&'static str, String>,
+}
+
+impl LeftOut {
+    /// Whether the step only has nothing to do for someone, and could run.
+    pub(crate) fn nothing_to_do(&self) -> bool {
+        matches!(self.code, "heal.notInjured" | "retirement.none")
+    }
 }
 
 /// A condition someone does not meet, and his value, as the game shows it; none where he has none.
@@ -741,6 +811,11 @@ impl Template {
         if !matches!(self.entity, Entity::Player | Entity::Staff | Entity::Club) {
             return Err(TemplateError::WrongEntity { entity: self.entity });
         }
+        self.check_steps(table)
+    }
+
+    /// The same whatever kind of thing it is for: a package has changes for national teams too.
+    pub(crate) fn check_steps(&self, table: &[Field]) -> Result<(), TemplateError> {
         if self.steps.is_empty() {
             return Err(TemplateError::NoSteps);
         }
@@ -754,8 +829,8 @@ impl Template {
         for condition in &self.only {
             let wrong = || TemplateError::Condition { field: condition.field.clone() };
             if condition.field == AGE {
-                // Clubs have none.
-                if self.entity == Entity::Club {
+                // Clubs and national teams have none.
+                if !matches!(self.entity, Entity::Player | Entity::Staff) {
                     return Err(wrong());
                 }
             } else {
@@ -829,16 +904,19 @@ impl Template {
 
     /// The template in `text`, as [`Template::to_text`] writes one. Says which step does not read.
     pub fn from_text(text: &str) -> Result<Self, TemplateError> {
-        let value: serde_json::Value =
-            serde_json::from_str(text.trim_start_matches('\u{feff}').trim()).map_err(|_| TemplateError::NotOne)?;
-        let (Some(whole), Some(version)) = (value.as_object(), value.get(MARK)) else {
-            return Err(TemplateError::NotOne);
-        };
-        // Reading it would pass over what it does not know without a word: a template meant for a few would be for all.
-        const PARTS: [&str; 6] = [MARK, "name", "entity", "only", "keepBetter", "steps"];
+        let mut value = read_json(text).ok_or(TemplateError::NotOne)?;
+        let version = value.as_object_mut().and_then(|whole| whole.remove(MARK)).ok_or(TemplateError::NotOne)?;
         if version.as_u64() != Some(u64::from(FORMAT)) {
             return Err(TemplateError::Unknown { part: format!("{MARK}: {version}") });
         }
+        Self::from_value(value)
+    }
+
+    /// The template `value` is, as a file has one, without the mark a shared one starts with.
+    pub(crate) fn from_value(value: serde_json::Value) -> Result<Self, TemplateError> {
+        // Reading it would pass over what it does not know without a word: a template meant for a few would be for all.
+        const PARTS: [&str; 5] = ["name", "entity", "only", "keepBetter", "steps"];
+        let whole = value.as_object().ok_or(TemplateError::NotOne)?;
         if let Some(part) = whole.keys().find(|key| !PARTS.contains(&key.as_str())) {
             return Err(TemplateError::Unknown { part: part.clone() });
         }
@@ -855,12 +933,17 @@ impl Template {
     }
 }
 
+/// The JSON in `text`, as an editor or a chat hands it over: with a mark of the byte order before it, or blanks around.
+pub(crate) fn read_json(text: &str) -> Option<serde_json::Value> {
+    serde_json::from_str(text.trim_start_matches('\u{feff}').trim()).ok()
+}
+
 /// Whether `step`, one of a file, says one thing: what it changes and one change, or one of the steps on the game's
 /// lists, and nothing the editor does not know. Reading it would pass over the rest without a word.
 fn says_one_thing(step: &serde_json::Value) -> bool {
     const WHAT: [&str; 3] = ["field", "group", "for"];
-    const CHANGES: [&str; 9] =
-        ["set", "stored", "add", "percent", "atLeast", "atMost", "atLeastByAge", "addYears", "yearsAhead"];
+    const CHANGES: [&str; 10] =
+        ["set", "stored", "add", "percent", "atLeast", "atMost", "atLeastByAge", "addYears", "yearsOld", "yearsAhead"];
     let Some(step) = step.as_object() else { return false };
     let named = |names: &[&str]| step.keys().filter(|key| names.contains(&key.as_str())).count();
     if step.contains_key("do") {
@@ -937,8 +1020,13 @@ fn abilities_in_order(now: (i64, i64), planned: (Option<i64>, Option<i64>)) -> (
 
 impl Session {
     /// `template` looked up among this game's fields. Refused while the editor writes nothing to this game: a build it
-    /// does not know, or a save loaded since it read the lists.
+    /// does not know, or a save loaded since it read the lists; and where whom it is for would tell what the realistic
+    /// career mode hides (see [`Session::withheld`]).
     pub fn ready_template<'a>(&self, template: &'a Template) -> Result<Ready<'a>, TemplateError> {
+        let asked = template.only.iter().map(|condition| condition.field.as_str());
+        if let Some(lock) = self.withheld(template.entity, asked) {
+            return Err(TemplateError::Locked(lock));
+        }
         let table = self.fields(template.entity);
         let mut ready = Ready::new(template, &table, self.game_date(), |field| self.field_lock(field))?;
         // The game's own lists ask more of the game's checks than a field does.
@@ -954,12 +1042,23 @@ impl Session {
     /// Nothing is planned for someone who does not meet its conditions. A field whose own check did not pass is left
     /// alone and said, like one whose record is missing, and the rest is still planned.
     pub fn plan_template(&self, ready: &Ready<'_>, subject: Subject<'_>) -> Result<TemplatePlan, TemplateError> {
+        self.plan_template_over(ready, subject, &|_| None)
+    }
+
+    /// The same where changes planned before it leave some of the values as `made` says, by their fields' keys: it goes
+    /// on from those, and plans each value as a change of what it then is.
+    pub(crate) fn plan_template_over(
+        &self,
+        ready: &Ready<'_>,
+        subject: Subject<'_>,
+        made: &dyn Fn(&str) -> Option<i64>,
+    ) -> Result<TemplatePlan, TemplateError> {
         let target = subject.target();
         let entity = ready.template.entity;
         if target.entity != entity {
             return Err(TemplateError::WrongEntity { entity: target.entity });
         }
-        let facts = subject.facts(ready.today);
+        let facts = ready.facts(&subject, made);
         let mut plan = TemplatePlan {
             entity,
             uid: target.uid,
@@ -975,7 +1074,10 @@ impl Session {
         if !plan.unmet.is_empty() {
             return Ok(plan);
         }
-        let values = self.read_fields(&target, &ready.fields)?;
+        let mut values = self.read_fields(&target, &ready.fields)?;
+        for (field, value) in ready.fields.iter().zip(&mut values) {
+            *value = made(&field.key).or(*value);
+        }
         plan.unmet = ready.unmet(&facts, Some(&values));
         if !plan.unmet.is_empty() {
             return Ok(plan);
@@ -1029,15 +1131,18 @@ impl Session {
                     params: err.params().into_iter().collect(),
                 });
             };
-            let open = || ready.lists.map_or(Ok(()), |lock| Err(MoveError::Locked(lock)));
+            let open = |group: ChangeGroup| {
+                let lock = ready.lists.or_else(|| self.group_lock(group));
+                lock.map_or(Ok(()), |lock| Err(MoveError::Locked(lock)))
+            };
             if ready.has(ListStep::Heal) {
-                match open().and_then(|()| self.plan_heal(player)) {
+                match open(ChangeGroup::Fitness).and_then(|()| self.plan_heal(player)) {
                     Ok(heal) => plan.heal = Some(heal),
                     Err(err) => leave(ListStep::Heal, &err),
                 }
             }
             if ready.has(ListStep::KeepPlaying) {
-                let planned = open().and_then(|()| match &ready.retirements {
+                let planned = open(ChangeGroup::Personal).and_then(|()| match &ready.retirements {
                     Some(lists) => self.plan_keep_playing_in(lists, player),
                     None => self.plan_keep_playing(player),
                 });
@@ -1100,9 +1205,8 @@ impl Session {
                 mass.keeps_playing.push((plan.uid, plan.name.clone(), retirement.date));
             }
             for left in plan.left {
-                let nothing_to_do = matches!(left.code, "heal.notInjured" | "retirement.none");
                 let known = mass.left.iter().any(|other| (other.step, other.code) == (left.step, left.code));
-                if !nothing_to_do && !known {
+                if !left.nothing_to_do() && !known {
                     mass.left.push(left);
                 }
             }

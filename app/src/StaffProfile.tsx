@@ -1,4 +1,4 @@
-import { Fragment, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AttributeActions } from "./AttributeActions";
 import { EditableValue } from "./EditControls";
@@ -48,8 +48,9 @@ import {
   useProfileDetails,
   WageFact,
 } from "./ProfileParts";
+import { useRealistic } from "./realistic";
 import type { FmDate, PersonPromise, StaffContract, StaffDetails, StaffSummary, StaffTeam } from "./types";
-import { EditorContext, useProfileEditing } from "./useProfileEditing";
+import { useEditor, useProfileEditing } from "./useProfileEditing";
 
 /** The game stores these two as shown (1–20); every other attribute is stored as 0–100. */
 const STORED_AS_SHOWN = new Set<string>(["working_with_youngsters", "authority"]);
@@ -155,6 +156,8 @@ function staffTabOf(field: string): StaffTab | null {
 export function StaffProfile({ member, version, onClose, modal }: StaffProfileProps) {
   const loaded = useProfileDetails<StaffDetails>("staff_details", member.uid, version);
   const editing = useProfileEditing("staff", member.uid);
+  const contracts = useEditor("contracts");
+  const personal = useEditor("personal");
   const favourite = useKeptProfile("staff", member.uid);
   // Transfer, Rename and Release are in the menu of the head: its button takes focus back when their dialogs close.
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -245,19 +248,25 @@ export function StaffProfile({ member, version, onClose, modal }: StaffProfilePr
                     {
                       action: "transfer",
                       label: moveLabel(),
-                      title: moveNote("staff", info.club),
-                      waiting: details === undefined,
+                      title: contracts.editable ? moveNote("staff", info.club) : contracts.readOnlyNote,
+                      waiting: !contracts.editable || details === undefined,
                       dialog: true,
                     },
                   ]),
-              { action: "rename", label: renameLabel(), title: renameNote(), waiting: false, dialog: true },
+              {
+                action: "rename",
+                label: renameLabel(),
+                title: personal.editable ? renameNote() : personal.readOnlyNote,
+                waiting: !personal.editable,
+                dialog: true,
+              },
               ...(releasable
                 ? [
                     {
                       action: "release",
                       label: releaseLabel(),
-                      title: releaseNote("staff"),
-                      waiting: false,
+                      title: contracts.editable ? releaseNote("staff") : contracts.readOnlyNote,
+                      waiting: !contracts.editable,
                       dialog: true,
                       rule: true,
                       danger: true,
@@ -326,6 +335,7 @@ interface StaffPanelsProps {
 /** The panels of the tabs, all in the page; the ones of the tabs not on show are hidden. */
 function StaffPanels({ details, canChangeJob, version, ids, seen }: StaffPanelsProps) {
   const held = useHeldRules("staff", details.uid, details);
+  const { hideHidden } = useRealistic();
   const focus = details.isHuman ? undefined : details.style?.coachingFocus;
   return (
     <>
@@ -384,7 +394,9 @@ function StaffPanels({ details, canChangeJob, version, ids, seen }: StaffPanelsP
 
       <TabPanel ids={ids("personal")} className="profile-panel">
         <div className="profile-split">
-          <RatingGroup title={profileText.personality} rows={personalityRows(details.personality)} />
+          {!hideHidden && (
+            <RatingGroup title={profileText.personality} rows={personalityRows(details.personality)} />
+          )}
           <section className="profile-group">
             <h3>{profileText.reputation}</h3>
             <ReputationBars reputation={details.reputation} />
@@ -513,7 +525,7 @@ function JobChange({
   /** The club's own teams, offered for a job its youth and reserve teams have. */
   teams: StaffTeam[];
 }) {
-  const { editable, onEdited } = useContext(EditorContext);
+  const { editable, onEdited } = useEditor("contracts");
   const selectId = useId();
   const [jobs, setJobs] = useState<number[] | null>(null);
   const [open, setOpen] = useState(false);

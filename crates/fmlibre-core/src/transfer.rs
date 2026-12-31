@@ -279,6 +279,8 @@ pub enum MoveError {
     NotInjured,
     /// Lifting bans asked for a player who has none.
     NotBanned,
+    /// Taking away recurring injuries asked for a player who has none.
+    NoRecurringInjury,
     /// The player has no tie at this place in his list of relations, or it is not one the editor changes.
     NoRelation {
         index: usize,
@@ -535,6 +537,7 @@ impl fmt::Display for MoveError {
             ),
             MoveError::NotInjured => f.write_str("the player has no injury to heal"),
             MoveError::NotBanned => f.write_str("the player has no ban to lift"),
+            MoveError::NoRecurringInjury => f.write_str("the player has no recurring injury to remove"),
             MoveError::NoRelation { index } => {
                 write!(f, "the player has no nationality or homegrown tie number {index}")
             }
@@ -737,6 +740,7 @@ impl Coded for MoveError {
             MoveError::NoRoom { .. } => "move.noRoom",
             MoveError::NotInjured => "heal.notInjured",
             MoveError::NotBanned => "ban.notBanned",
+            MoveError::NoRecurringInjury => "recurring.none",
             MoveError::NoRelation { .. } => "relation.missing",
             MoveError::RelationsFull => "relation.noRoom",
             MoveError::WrongTarget => "relation.target",
@@ -1152,7 +1156,7 @@ impl Session {
             }
             let maker =
                 RoomMaker { uid: member.uid, injured: member.injuries > 0, captain: captains.contains(&member.uid) };
-            found.push((maker, player.current_ability));
+            found.push((maker, self.true_ability(player)));
         }
         Ok(suggestion_order(found))
     }
@@ -1946,7 +1950,7 @@ impl Session {
             if amounts.before == amounts.after {
                 continue;
             }
-            if let Err(err) = self.write_field_if(&target, field, amounts.before, amounts.after) {
+            if let Err(err) = self.write_field_after(&target, field, amounts.before, amounts.after) {
                 let _ = self.refund_fee(&paid);
                 return Err(err);
             }
@@ -1981,7 +1985,7 @@ impl Session {
     fn shift_by(&self, step: &Paid, by: i64) -> Result<(), EditError> {
         let now = self.read_field(&step.target, &step.field)?;
         let next = (now + by).clamp(step.field.min, step.field.max);
-        self.write_field_if(&step.target, &step.field, now, next).map(|_| ())
+        self.write_field_after(&step.target, &step.field, now, next).map(|_| ())
     }
 }
 

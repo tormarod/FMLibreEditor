@@ -787,6 +787,11 @@ dd,
   white-space: nowrap;
 }
 
+/* The realistic mode's tag stays whole. */
+.status > .tag {
+  flex: none;
+}
+
 /* Connected, or not: the word the dot stands for. */
 .status-word {
   flex: none;
@@ -2450,6 +2455,11 @@ input::placeholder {
   color: color-mix(in srgb, var(--on-accent) 72%, transparent);
 }
 
+/* The colours of a value's worth are made for the paper: on the reverse it is printed as the rest of the row. */
+.grid tbody tr.selected .value {
+  color: inherit;
+}
+
 .grid tbody tr:focus-visible {
   outline: 2px solid var(--accent-text);
   outline-offset: -2px;
@@ -2772,6 +2782,29 @@ input::placeholder {
 .ability.range {
   color: var(--muted);
   font-weight: 600;
+}
+
+/* One shown as the range it is in (see realistic.ts): seven signs in the room of three. */
+.ability.band {
+  font-size: 13px;
+  font-stretch: 90%;
+  white-space: nowrap;
+}
+
+/* While no potential is shown (see realistic.ts), the tables go without its column, and without the points gained while
+   abilities are ranges. */
+[data-no-potential] .col-potential,
+[data-ability-ranges] .col-gained {
+  display: none;
+}
+
+/* Where both abilities stand in a line, the current one is left alone; a profile's head keeps the other's place. */
+[data-no-potential] :is(.compare-abilities, .move-abilities, .mini-profile-abilities) > :nth-child(n + 3) {
+  display: none;
+}
+
+.compare-abilities .ability.range {
+  min-width: 0;
 }
 
 /* A reputation reaches 10,000: room for its five digits and the separator. */
@@ -3558,6 +3591,10 @@ input::placeholder {
   font-size: 21px;
 }
 
+.profile-abilities .ability.band {
+  font-size: 20px;
+}
+
 /* While the body is scrolled away from its top the head is one line: a small picture, the name, the abilities on one
    line, and Edit, the star and Close. The rest comes back when the body is at its top again. */
 .profile.small-head .profile-head {
@@ -3611,7 +3648,7 @@ input::placeholder {
   font-size: 18px;
 }
 
-.profile.small-head .profile-abilities .ability.range {
+.profile.small-head .profile-abilities .ability:is(.range, .band) {
   font-size: 16px;
 }
 
@@ -3813,6 +3850,49 @@ input::placeholder {
 
 .stars .on {
   fill: var(--text);
+}
+
+/* What the user's scouts make of a player (see scoutReports.tsx): the five stars above, solid up to what they are sure
+   of and faint up to what it may be. Silver ones, for a player below the first team, are grey. The ink is the row's,
+   so that they are read in the picked one too. */
+.scout-stars {
+  --ink: currentColor;
+
+  display: inline-block;
+  width: 70px;
+  height: 14px;
+  vertical-align: -2px;
+  background: linear-gradient(
+    to right,
+    var(--ink) var(--sure),
+    color-mix(in srgb, var(--ink) 45%, transparent) var(--sure) var(--most),
+    color-mix(in srgb, currentColor 16%, transparent) var(--most)
+  );
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M7 1 8.8 5 13.1 5.4 9.9 8.3 10.8 12.6 7 10.4 3.2 12.6 4.1 8.3.9 5.4 5.2 5Z'/%3E%3C/svg%3E")
+    0 0 / 14px 14px repeat-x;
+}
+
+.scout-stars.silver {
+  --ink: color-mix(in srgb, currentColor 55%, transparent);
+}
+
+.scout-grade {
+  display: inline-block;
+  min-width: 1.4em;
+  font-weight: 700;
+}
+
+/* All of it on the line under the two columns of a profile's facts. */
+.scout-line dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.scout-line .scout-grade {
+  min-width: 0;
 }
 
 /* What a member of staff tends to do: each a row, how much at its end. */
@@ -4466,6 +4546,114 @@ select.edit-input {
   font-weight: 700;
 }
 
+/* The role whose attributes are marked, over the attributes: the role, then what the two marks say. */
+.role-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  font-size: 13px;
+}
+
+.role-line label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--muted);
+}
+
+.role-line label > span {
+  flex: none;
+}
+
+/* A role's name is long in some languages: it gets more room as the panel is made wider. The width does not follow the
+   names, so that the line stands still while the app is asked for them. */
+.role-line select {
+  width: clamp(200px, 36cqi, 280px);
+  min-width: 0;
+  height: 30px;
+  padding: 4px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+  text-overflow: ellipsis;
+}
+
+.role-line select:hover {
+  border-color: var(--text);
+}
+
+.role-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.role-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* The mark of an attribute the role asks for: filled for a key one, an outline for a preferable one. */
+.role-mark {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border: 1px solid var(--text);
+  border-radius: 2px;
+}
+
+.role-mark.key {
+  background: var(--text);
+}
+
+/* The mark stands in the margin before the name, so that no name moves or loses room when a role is picked: the columns
+   stand further apart than in the other tabs, but for the narrowest panel, where names need every pixel. */
+.role-marks {
+  --mark-gap: clamp(12px, 5cqi - 10px, 20px);
+}
+
+.role-marks .profile-columns {
+  column-gap: var(--mark-gap);
+}
+
+.stat:is(.role-key, .role-preferable) {
+  --wash: var(--accent-faint);
+  position: relative;
+  background: var(--wash);
+  box-shadow: max(-12px, 2px - var(--mark-gap)) 0 0 var(--wash);
+}
+
+.stat.role-key {
+  --wash: var(--accent-soft);
+}
+
+.stat:is(.role-key, .role-preferable):hover {
+  --wash: var(--hover);
+}
+
+/* In narrower letters, so that a name in bold takes no more room than a plain one. */
+.stat.role-key dt {
+  font-stretch: 92%;
+  font-weight: 700;
+}
+
+.stat .role-mark {
+  position: absolute;
+  top: calc(50% - 4px);
+  left: -9px;
+}
+
+.profile.editing .stat .role-mark {
+  left: -5px;
+}
+
 /* Role fit, under the positions: a table for each phase, side by side once the panel is wide enough for both. */
 .role-fit-tables {
   display: grid;
@@ -4798,6 +4986,11 @@ button.destroy[aria-disabled="true"]:hover {
 /* A profile's History tab (see ProfileHistory.tsx) has no name column, and less room: the narrow columns narrow. */
 .profile-history .changes-grid :is(th.col-time, th.col-lasts) {
   width: 5.5rem;
+}
+
+/* A Korean date, "2026. 12. 28.", is the longest of them: its column does not narrow. */
+.profile-history .changes-grid:lang(ko) th.col-time {
+  width: 6.5rem;
 }
 
 .profile-history .changes-grid th.col-status {
@@ -5269,7 +5462,8 @@ button.destroy[aria-disabled="true"]:hover {
 
 .mass-row select,
 .mass-input,
-.shape-fields :is(select, input[type="number"]) {
+.shape-fields :is(select, input[type="number"]),
+.package-choice .suggest-host input {
   min-width: 0;
   min-height: 30px;
   padding: 4px 8px;
@@ -5280,9 +5474,16 @@ button.destroy[aria-disabled="true"]:hover {
   font: inherit;
 }
 
+/* macOS's web view draws a select only as tall as its text (19 px), beside fields of 30, unless its height is set. */
+.mass-row select,
+.shape-fields select {
+  height: 30px;
+}
+
 .mass-row select:focus-visible,
 .mass-input:focus-visible,
-.shape-fields :is(select, input[type="number"]):focus-visible {
+.shape-fields :is(select, input[type="number"]):focus-visible,
+.package-choice .suggest-host input:focus-visible {
   border-color: var(--accent);
   outline: 1px solid var(--accent);
   outline-offset: 0;
@@ -5290,7 +5491,8 @@ button.destroy[aria-disabled="true"]:hover {
 
 .mass-row select:disabled,
 .mass-input:disabled,
-.shape-fields :is(select, input[type="number"]):disabled {
+.shape-fields :is(select, input[type="number"]):disabled,
+.package-choice .suggest-host input:disabled {
   opacity: 0.6;
 }
 
@@ -7258,6 +7460,25 @@ button.destroy[aria-disabled="true"]:hover {
   font-weight: 650;
 }
 
+/* Nine tabs, as a player's profile has, in a narrow panel: they share the whole strip between them, in narrower letters
+   where the language's words are longer, before a name is cut short. Cyrillic comes from the system's font, which has no
+   narrower letters, so there they are smaller. */
+@container (max-width: 640px) {
+  .profile-tab:is(:nth-last-child(n + 9), :nth-last-child(n + 9) ~ *) {
+    flex-grow: 1;
+    padding-inline: 2.5px;
+  }
+
+  :is(:lang(de), :lang(en), :lang(es), :lang(fr), :lang(id), :lang(it), :lang(pt))
+    > .profile-tab:is(:nth-last-child(n + 9), :nth-last-child(n + 9) ~ *) {
+    font-stretch: 82%;
+  }
+
+  :lang(ru) > .profile-tab:is(:nth-last-child(n + 9), :nth-last-child(n + 9) ~ *) {
+    font-size: 12px;
+  }
+}
+
 .profile-tab:hover:not(:disabled, [aria-selected="true"]) {
   border-bottom-color: var(--border);
   color: var(--text);
@@ -7653,6 +7874,10 @@ button.destroy[aria-disabled="true"]:hover {
 
 .development-target input[type="number"] {
   width: 64px;
+}
+
+.development-target input:disabled {
+  opacity: 0.6;
 }
 
 .development-target button {
@@ -8540,13 +8765,25 @@ button.destroy[aria-disabled="true"]:hover {
 }
 
 .scout-own li {
+  --ability: 34px;
+
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) 34px 34px 34px 110px minmax(80px, auto) minmax(80px, auto);
+  grid-template-columns:
+    minmax(0, 1.5fr) 34px var(--ability) var(--ability) 110px
+    minmax(80px, auto) minmax(80px, auto);
   align-items: center;
   gap: 4px 12px;
   padding: 3px 0;
   border-top: 1px solid var(--border);
   font-size: 13px;
+}
+
+[data-ability-ranges] .scout-own li {
+  --ability: 58px;
+}
+
+[data-no-potential] .scout-own li {
+  grid-template-columns: minmax(0, 1.5fr) 34px var(--ability) 110px minmax(80px, auto) minmax(80px, auto);
 }
 
 .scout-own li:first-child {
@@ -8776,6 +9013,11 @@ button.destroy[aria-disabled="true"]:hover {
 
 .scout-bar > span[data-band="4"] {
   background: var(--tier-4);
+}
+
+/* A place where more is not better, such as what a player costs. */
+.scout-bar > span.plain {
+  background: var(--text);
 }
 
 .scout-roles-pair {
@@ -9673,6 +9915,10 @@ button.destroy[aria-disabled="true"]:hover {
   width: 90px;
 }
 
+.scout-filterbar .scout-field-wide {
+  width: 230px;
+}
+
 .scout-filterbar .scout-check {
   margin-bottom: 10px;
 }
@@ -10110,6 +10356,10 @@ button.destroy[aria-disabled="true"]:hover {
   font-size: 13px;
 }
 
+[data-ability-ranges] .scout-detail-list li {
+  grid-template-columns: minmax(0, 1fr) 28px 58px minmax(90px, auto);
+}
+
 .scout-detail-list li:first-child {
   border-top: 0;
 }
@@ -10506,7 +10756,7 @@ button.destroy[aria-disabled="true"]:hover {
 }
 
 /* The names take what the other columns leave, and are cut short rather than push them out. */
-:is(.planner-grid, .tactic-grid, .wonderkid-grid, .quality-grid, .watch-grid) td.col-name {
+:is(.planner-grid, .tactic-grid, .wonderkid-grid, .performer-grid, .quality-grid, .watch-grid) td.col-name {
   width: 40%;
   min-width: 170px;
   max-width: 0;
@@ -10522,7 +10772,7 @@ button.destroy[aria-disabled="true"]:hover {
   min-width: 120px;
 }
 
-:is(.planner-grid, .tactic-grid, .wonderkid-grid, .quality-grid, .watch-grid) td.col-name .name-link {
+:is(.planner-grid, .tactic-grid, .wonderkid-grid, .performer-grid, .quality-grid, .watch-grid) td.col-name .name-link {
   display: block;
   max-width: 100%;
   overflow: hidden;
@@ -10960,7 +11210,7 @@ button.destroy[aria-disabled="true"]:hover {
   background: var(--accent-faint);
 }
 
-:is(.wonderkid-grid, .watch-grid, .quality-grid) span.sub {
+:is(.wonderkid-grid, .performer-grid, .watch-grid, .quality-grid) span.sub {
   display: block;
 }
 
@@ -11032,6 +11282,113 @@ button.destroy[aria-disabled="true"]:hover {
 
 .wonderkid-grid .sub[data-price="high"] {
   color: var(--tier-1);
+}
+
+/*
+ * "Value for money": what a player is best at in words, and how he plays against what he costs on one track: a dot for
+ * the first, a ring for the second, and between them the gap that makes him a good buy or a dear one.
+ */
+.performer-strengths {
+  white-space: normal;
+}
+
+.performer-strengths > span {
+  display: block;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.performer-strengths b {
+  font-variant-numeric: tabular-nums;
+}
+
+.planner-sub .performer-league {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+}
+
+.performer-gap {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.performer-track {
+  position: relative;
+  flex: none;
+  width: 132px;
+  height: 12px;
+}
+
+.performer-track::before {
+  position: absolute;
+  inset: 5px 0;
+  border-radius: 1px;
+  background: var(--raised);
+  content: "";
+}
+
+.performer-span {
+  position: absolute;
+  top: 4px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--tier-4);
+}
+
+.performer-span[data-dear] {
+  background: var(--tier-1);
+}
+
+.performer-cost,
+.performer-play {
+  position: absolute;
+  top: 1px;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border: 2px solid var(--text);
+  border-radius: 50%;
+  background: var(--bg);
+}
+
+.performer-play {
+  background: var(--text);
+}
+
+.performer-places {
+  display: inline-grid;
+  grid-template-columns: 24px 24px;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.performer-places b {
+  font-weight: 680;
+}
+
+/* In a narrow window the track is shorter, and in a narrower one what he is best at is left to his profile. */
+@media (max-width: 1100px) {
+  .performer-track {
+    width: 84px;
+  }
+
+  .performer-grid :is(td, th) {
+    padding-inline: 6px;
+  }
+}
+
+@media (max-width: 960px) {
+  .performer-grid :is(th:nth-child(3), .performer-strengths) {
+    display: none;
+  }
 }
 
 /* Up to three of them side by side: what the figures say, in words, over the table. */
@@ -13068,6 +13425,235 @@ button.record-value:is(:hover, :focus-visible):not(:disabled) {
   opacity: 0.3;
 }
 
+/*
+ * What a player did this season (see PlayerSeason.tsx): his matches by kind, and how he compares in his league. The
+ * tables are the lists' own, closer set, with the names of their rows in the text's colour.
+ */
+.season-scroll {
+  overflow-x: auto;
+}
+
+:is(.season-matches, .season-standing) .grid :is(th, td) {
+  padding-inline: 4px;
+}
+
+:is(.season-matches, .season-standing) .grid :is(th, td):first-child {
+  padding-left: 2px;
+}
+
+:is(.season-matches, .season-standing) .grid :is(th, td):last-child {
+  padding-right: 2px;
+}
+
+@container profile (min-width: 560px) {
+  :is(.season-matches, .season-standing) .grid :is(th, td):not(:first-child, :last-child) {
+    padding-inline: 10px;
+  }
+}
+
+:is(.season-matches, .season-standing) .grid thead th {
+  position: static;
+  height: 28px;
+  font-size: 10.5px;
+  letter-spacing: 0.3px;
+}
+
+:is(.season-matches, .season-standing) .grid tbody th {
+  position: static;
+  height: auto;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+  font-size: var(--row-font-size);
+  font-stretch: 100%;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+:is(.season-matches, .season-standing) .grid tbody tr {
+  cursor: default;
+}
+
+/* The kind of match goes over two lines before a column is pushed out of the panel, and the player of the match waits
+   for a wider one. */
+.season-table tbody th {
+  line-height: 1.25;
+  white-space: normal;
+}
+
+@container profile (max-width: 559px) {
+  .season-table .season-best {
+    display: none;
+  }
+}
+
+/* The kinds together, and the friendlies that are not part of them. */
+.season-table tr[data-kind="club"] :is(th, td) {
+  border-bottom-color: var(--border-strong);
+  font-weight: 680;
+}
+
+.season-table tr[data-kind="friendly"] :is(th, td) {
+  color: var(--muted);
+}
+
+.season-table :is(.season-rating, .season-cards) {
+  font-variant-numeric: tabular-nums;
+}
+
+.season-table .season-rating {
+  font-weight: 680;
+}
+
+/* The league's name as the game writes it: capitals would follow the rules of the app's language, not the name's. */
+.season-standing h3 .picture-text {
+  min-width: 0;
+  font-size: 13px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.season-peers {
+  color: var(--muted);
+  font-weight: 550;
+}
+
+.season-note {
+  margin: 8px 0 0;
+}
+
+/* The radar and the places on the left, the figures beside them once the panel is wide enough for both. */
+.season-compare {
+  display: grid;
+  gap: 8px 28px;
+  align-items: start;
+  margin-top: 8px;
+}
+
+@container profile (min-width: 720px) {
+  .season-compare:not(.alone) {
+    grid-template-columns: minmax(280px, 0.85fr) minmax(0, 1fr);
+  }
+}
+
+.season-chart {
+  max-width: 440px;
+  width: 100%;
+  margin-inline: auto;
+}
+
+.season-radar {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.radar-rings :is(polygon, line) {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.radar-rings polygon[data-middle] {
+  stroke: var(--border-strong);
+  stroke-dasharray: 4 4;
+}
+
+.radar-shape {
+  fill: var(--accent-text);
+  fill-opacity: 0.14;
+  stroke: var(--accent-text);
+  stroke-linejoin: round;
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+.radar-spoke text {
+  dominant-baseline: middle;
+  fill: var(--muted);
+  font-size: 12px;
+}
+
+.radar-spoke .radar-number {
+  fill: var(--text);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.radar-hit {
+  fill: transparent;
+}
+
+.radar-point {
+  fill: var(--panel);
+  stroke: var(--accent-text);
+  stroke-width: 2;
+}
+
+.radar-spoke:hover .radar-point {
+  fill: var(--accent-text);
+}
+
+.radar-spoke:hover text {
+  fill: var(--text);
+}
+
+.season-places {
+  display: grid;
+  gap: 6px;
+  width: min(270px, 100%);
+  margin: 10px auto 0;
+}
+
+.season-places > div {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.season-places dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.season-places dd {
+  margin: 0;
+}
+
+.season-places .scout-bar {
+  width: 110px;
+}
+
+.season-places .num {
+  text-align: right;
+}
+
+.season-figures td.season-own {
+  font-weight: 680;
+}
+
+.season-figures .season-col-place {
+  width: 1%;
+}
+
+.season-figures .scout-fit {
+  justify-content: flex-end;
+}
+
+.season-figures .scout-bar {
+  width: 64px;
+}
+
+.season-figures .scout-fit .num {
+  text-align: right;
+}
+
 .progress-shares {
   margin: 4px 0 0;
   padding-left: 6px;
@@ -13629,6 +14215,565 @@ button.link-button:is(:hover, :focus-visible):not(:disabled) {
   font-family: monospace;
   font-size: 12.5px;
   resize: vertical;
+}
+
+/* Scenarios and packages (see PackagesDialog.tsx): two lists with one grid, and a package with its parts. */
+.modal.packages-dialog {
+  width: min(760px, 100%);
+}
+
+.package-list h3 {
+  margin: 0;
+  padding: 0 0 6px;
+  border-bottom: 1px solid var(--border-strong);
+  font-size: 12px;
+  font-stretch: 98%;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+
+.package-list ul,
+.package-parts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.package-list li {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+}
+
+.package-list li:hover {
+  background: var(--hover);
+}
+
+/* The name and its line: one button, as wide as the row leaves it. */
+.package-list .package-open {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 14rem minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
+  min-width: 0;
+  min-height: 36px;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  text-align: left;
+}
+
+.package-open strong {
+  font-weight: 650;
+}
+
+.package-open :is(strong, span) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.package-open span {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.package-actions {
+  display: flex;
+  flex: none;
+  gap: 10px;
+  align-items: center;
+  padding: 0 4px;
+}
+
+.package-list .package-note {
+  padding-top: 10px;
+}
+
+.package-note {
+  margin: 0;
+  font-size: 13px;
+}
+
+/* As tall as the list of a box that searches needs, which opens under it. */
+.package-body {
+  min-height: 330px;
+}
+
+.package-choices.shape-fields {
+  flex-flow: row wrap;
+  gap: 10px 20px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.package-choice,
+.package-choice label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.package-choice .suggest-host {
+  width: 15rem;
+}
+
+.package-choice input[type="number"] {
+  width: 6rem;
+}
+
+.package-choice input.package-money {
+  width: 9.5rem;
+}
+
+/* The parts: each one a line that opens on its changes. */
+.package-parts {
+  border-top: 1px solid var(--border-strong);
+  transition: opacity 120ms;
+}
+
+.package-parts.stale {
+  opacity: 0.55;
+}
+
+.package-part {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  border-bottom: 1px solid var(--border);
+}
+
+.package-part > input {
+  flex: none;
+  margin: 13px 0 0 2px;
+  accent-color: var(--accent);
+}
+
+.package-part > :is(details, div) {
+  flex: 1;
+  min-width: 0;
+}
+
+.package-part.out .package-part-head {
+  opacity: 0.55;
+}
+
+.package-part-head {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  padding: 8px 2px;
+}
+
+/* As far in as a line with a mark. */
+div.package-part-head {
+  padding-left: 24px;
+}
+
+/* The mark a summary has of its own goes with `display: flex`: one drawn here. */
+summary.package-part-head {
+  cursor: pointer;
+  list-style: none;
+}
+
+summary.package-part-head::-webkit-details-marker {
+  display: none;
+}
+
+summary.package-part-head::before {
+  flex: none;
+  align-self: flex-start;
+  width: 6px;
+  height: 6px;
+  margin: 7px 2px 0;
+  border-right: 1.5px solid var(--muted);
+  border-bottom: 1.5px solid var(--muted);
+  content: "";
+  transform: rotate(-45deg);
+}
+
+[open] > summary.package-part-head::before {
+  transform: rotate(45deg) translate(-1px, -1px);
+}
+
+summary.package-part-head:focus-visible {
+  border-radius: var(--radius-small);
+  outline: 2px solid var(--accent-text);
+  outline-offset: -2px;
+}
+
+.package-part-name {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.package-part-name strong {
+  font-weight: 650;
+}
+
+.package-part-name .muted {
+  font-size: 12.5px;
+}
+
+.package-part-count {
+  flex: none;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.package-part-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 2px 0 12px;
+}
+
+/* Where a package is kept: a strip over the foot of the dialog. */
+.package-save-form {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 20px;
+  border-top: 1px solid var(--border);
+  background: var(--raised);
+}
+
+.package-save-form :is(input, select) {
+  min-width: 0;
+  height: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+}
+
+.package-save-form select {
+  flex: 0 1 10rem;
+}
+
+.package-save-form .package-name {
+  flex: 1 1 13rem;
+}
+
+.package-save-form .package-about {
+  flex: 1 1 13rem;
+}
+
+/* The career's automations (see AutomationsDialog.tsx): a list like the packages', each with the box that starts and
+   stops it, and one of them as a form of lines. */
+.automation-switch {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  align-items: center;
+  align-self: stretch;
+  width: 6rem;
+  padding: 0 4px;
+  font-size: 13px;
+  accent-color: var(--accent);
+}
+
+/* The name over what it does, and its next day over its last: one button, as wide as the row leaves it. */
+.package-list .automation-open {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 16px;
+  align-items: baseline;
+  min-width: 0;
+  min-height: 52px;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-weight: 400;
+  text-align: left;
+}
+
+.automation-open strong {
+  font-weight: 650;
+}
+
+.automation-open > :nth-child(odd) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.automation-open > :nth-child(even) {
+  max-width: 19rem;
+  overflow: hidden;
+  font-size: 13px;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.automation-open .muted {
+  font-size: 13px;
+}
+
+/* What one does is said whole, on as many lines as it takes. */
+.automation-open > .muted:nth-child(odd),
+.automations-dialog .package-open span {
+  white-space: normal;
+}
+
+.off > .automation-open :is(strong, span) {
+  color: var(--muted);
+}
+
+.automation-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.automation-row {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: 16px;
+}
+
+.automation-label {
+  padding-top: 5px;
+  color: var(--muted);
+}
+
+.automation-fields,
+.automation-params {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  min-width: 0;
+}
+
+/* What the job asks for stands under it, and what is wrong with it under that. */
+.automation-params,
+.automation-fields > .mass-note {
+  flex: 1 0 100%;
+}
+
+.automation-steps {
+  gap: 8px 20px;
+}
+
+.automation-steps label,
+.automation-number {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.automation-number .mass-input {
+  width: 5rem;
+}
+
+.automation-fields .automation-name {
+  width: min(24rem, 100%);
+}
+
+/* What the form comes to: the same lines under a hairline, read and not filled in. */
+.automation-plan {
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-strong);
+  transition: opacity 120ms;
+}
+
+.automation-plan:empty {
+  display: none;
+}
+
+.automation-plan.stale {
+  opacity: 0.55;
+}
+
+.automation-plan .automation-label {
+  padding-top: 0;
+}
+
+.automation-plan .automation-fields > details {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.automation-plan .package-part-head {
+  gap: 6px;
+  padding: 0;
+}
+
+.automation-plan .package-part-body {
+  padding: 8px 0 0;
+}
+
+.automation-plan .note {
+  margin: 0;
+  font-size: 13px;
+}
+
+/* Its runs, each with its day in a column of its own. */
+.automation-history li {
+  gap: 16px;
+  min-height: 36px;
+}
+
+.automation-day {
+  flex: none;
+  width: 7.5rem;
+  color: var(--muted);
+}
+
+.automation-what {
+  flex: 1;
+  min-width: 0;
+}
+
+.automation-history li[data-gone] .automation-what {
+  color: var(--muted);
+}
+
+.automation-undo {
+  min-height: 26px;
+  padding: 2px 10px;
+  font-size: 13px;
+}
+
+/* The clubs picked one by one: chips, and the search that adds one, which stands under them with its matches. */
+.automation-fields .package-choice {
+  flex: 1;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.whom-clubs {
+  display: contents;
+}
+
+.whom-clubs .compare-chips {
+  flex: 0 1 auto;
+}
+
+.whom-clubs .compare-chip .icon-button {
+  min-height: 0;
+}
+
+.whom-clubs .whom-add {
+  min-height: 30px;
+  padding: 3px 12px;
+}
+
+.whom-clubs .club-search {
+  flex: 1 1 100%;
+}
+
+.whom-clubs .move-results-box {
+  min-height: 0;
+}
+
+/* The realistic career mode (see RealisticDialog.tsx): the switch between its rules and its report beside the title;
+   under it a box for each rule, in two groups that wait while the mode is off. */
+.realistic-dialog {
+  width: min(620px, 100%);
+  accent-color: var(--accent);
+}
+
+.realistic-head {
+  display: flex;
+  gap: 12px 24px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.realistic-head > div:first-child {
+  min-width: 0;
+}
+
+.realistic-head .scout-segmented {
+  flex: none;
+}
+
+.realistic-dialog .freeze-toggle {
+  align-items: flex-start;
+  margin: 0;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.realistic-dialog .freeze-toggle input {
+  flex: none;
+  margin-top: 3px;
+}
+
+.realistic-dialog .realistic-on {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.realistic-rules {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 20px 0 0;
+  padding: 0;
+  border: 0;
+  transition: opacity 120ms;
+}
+
+.realistic-rules:disabled {
+  opacity: 0.55;
+}
+
+/* As the headings of a profile's groups are. */
+.realistic-rules h3 {
+  margin: 0;
+  padding: 0 0 6px;
+  border-bottom: 1px solid var(--border-strong);
+  font-size: 12px;
+  font-stretch: 98%;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+
+.realistic-groups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 16px;
+}
+
+/* A box another rule holds: its label says why under the pointer. */
+.realistic-groups .freeze-toggle:has(input:disabled) {
+  color: var(--muted);
+}
+
+.realistic-hint {
+  display: block;
+  color: var(--muted);
+}
+
+.realistic-dialog .profile-split {
+  margin-bottom: 16px;
+}
+
+.realistic-report + .name-hint {
+  margin-top: 8px;
 }
 
 .freeze-remove {

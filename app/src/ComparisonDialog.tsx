@@ -213,7 +213,9 @@ function ratingSections(columns: readonly Column[]): RatingSection[] {
     { id: "feet", title: profileText.feet, lines: attributeLines(columns, FEET) },
     { id: "personality", title: profileText.personality, lines: personalityLines(columns) },
   );
-  return sections;
+  // What the realistic career mode hides, nobody has.
+  const has = ({ lines }: RatingSection) => lines.some(({ cells }) => cells.some((cell) => cell?.value !== undefined));
+  return sections.filter(has);
 }
 
 const NO_COLUMNS: ReadonlySet<number> = new Set();

@@ -7,7 +7,7 @@
 // changes fields of the whole staff in the mass-edit dialog of the lists. A name opens that member of staff's profile
 // over the tab, which stays as it was behind it.
 
-import { useContext, useEffect, useId, useRef, useState, type MouseEvent, type Ref } from "react";
+import { useEffect, useId, useRef, useState, type MouseEvent, type Ref } from "react";
 import { createPortal } from "react-dom";
 import { Ability } from "./Ability";
 import { BackroomDialog } from "./BackroomDialog";
@@ -42,7 +42,7 @@ import { SkeletonRows } from "./Skeleton";
 import { HumanBadge, StaffDialog } from "./StaffProfile";
 import type { BackroomChange, BatchUndo, ClubStaffRow, ClubSummary, Failure, MassReport } from "./types";
 import { useModal } from "./useModal";
-import { askToLeave, EditorContext } from "./useProfileEditing";
+import { askToLeave, useEditor, useFieldsEditor } from "./useProfileEditing";
 
 /** The club whose staff the tab lists. */
 interface Club {
@@ -174,7 +174,8 @@ interface ClubStaffTabProps {
 
 /** The staff of the club, with Best staff, Release all staff, Move all staff and Mass edit above them. */
 export function ClubStaffTab({ club, version, panel }: ClubStaffTabProps) {
-  const { editable, findsStaff, onEdited, readOnlyNote } = useContext(EditorContext);
+  const { editable, findsStaff, onEdited, readOnlyNote } = useEditor("contracts");
+  const fields = useFieldsEditor("staff");
   const loaded = useClubStaff(club.uid, version);
   // Whether a write is under way, or done and waiting for the staff to be read again.
   const [busy, setBusy] = useState(false);
@@ -322,7 +323,7 @@ export function ClubStaffTab({ club, version, panel }: ClubStaffTabProps) {
   // What the buttons' hover text says: why they wait, or else what they do.
   const releaseTitle = !editable ? readOnlyNote : leaving.length === 0 ? text.releaseNone : text.releaseAllTitle;
   const moveTitle = !editable ? readOnlyNote : leaving.length === 0 ? text.moveNone : text.moveAllTitle;
-  const massTitle = !editable ? readOnlyNote : rows?.length === 0 ? text.empty : text.massEditTitle;
+  const massTitle = !fields.editable ? fields.readOnlyNote : rows?.length === 0 ? text.empty : text.massEditTitle;
 
   /**
    * Mass edit, for the whole staff as the tab lists them now, you and the board too, as the staff list's mass edit
@@ -422,7 +423,7 @@ export function ClubStaffTab({ club, version, panel }: ClubStaffTabProps) {
                 ref={massButton}
                 type="button"
                 className="squad-action"
-                disabled={!editable || rows.length === 0}
+                disabled={!fields.editable || rows.length === 0}
                 aria-disabled={busy || undefined}
                 aria-busy={busy || undefined}
                 aria-haspopup="dialog"
@@ -448,7 +449,7 @@ export function ClubStaffTab({ club, version, panel }: ClubStaffTabProps) {
                     <th>{staffListText.columns.job}</th>
                     <th className="num">{staffListText.columns.age}</th>
                     <th className="num">{staffListText.columns.currentAbility}</th>
-                    <th className="num">{staffListText.columns.potentialAbility}</th>
+                    <th className="num col-potential">{staffListText.columns.potentialAbility}</th>
                     <th>{text.staysColumn}</th>
                   </tr>
                 </thead>
@@ -545,7 +546,7 @@ function StaffRow({ row, onOpen }: StaffRowProps) {
       <td className="num">
         <Ability value={row.currentAbility} />
       </td>
-      <td className="num">
+      <td className="num col-potential">
         <Ability value={row.potentialAbility} />
       </td>
       <td data-tip={row.stays ? describeError(row.stays) : undefined}>{row.stays && staysLabel(row.stays)}</td>

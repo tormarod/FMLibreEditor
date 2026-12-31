@@ -58,10 +58,10 @@ with the merge; do not let that stop you.
 
 The interface's text lives in `app/src/i18n/`: `en.ts` is English, with a comment on what each
 string is for; `tr.ts`, `es.ts`, `de.ts`, `fr.ts`, `id.ts`, `it.ts`, `ja.ts`, `ko.ts`, `pt-BR.ts`,
-`pt-PT.ts`, `ru.ts` and `zh-CN.ts` are Turkish, Spanish, German, French, Indonesian, Italian,
-Japanese, Korean, Brazilian Portuguese, European Portuguese, Russian and Simplified Chinese. The
-reasons a player is unhappy, worded as the game words them, have a file per language in
-`app/src/i18n/reasons/`. To add a language (Dutch, `nl`, in the examples):
+`pt-PT.ts`, `ru.ts`, `zh-CN.ts` and `zh-TW.ts` are Turkish, Spanish, German, French, Indonesian,
+Italian, Japanese, Korean, Brazilian Portuguese, European Portuguese, Russian, Simplified Chinese
+and Traditional Chinese. The reasons a player is unhappy, worded as the game words them, have a file
+per language in `app/src/i18n/reasons/`. To add a language (Dutch, `nl`, in the examples):
 
 1. Copy `en.ts` to a file named after the language's code (`nl.ts`) and translate the
    strings. Make its head and foot like those of `pt-BR.ts`: the dictionary named after the

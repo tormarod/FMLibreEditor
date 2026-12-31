@@ -23,8 +23,15 @@ The game shows a change once you press **Continue** in FM.
 - Arrange a list's columns: drag a head to move it, its edge to resize it, and add or hide
   columns from the button at the end of the heads (every attribute and position rating can be
   one). Shift+click a head to sort by a second and a third column. **Layout** keeps the
-  columns, their order and the sort under a name, with six ready-made ones (Wonderkid search,
-  Contract watch, Hidden attributes, Transfer list, Goalkeeper analysis, Physical performance).
+  columns, their order and the sort under a name, with eight ready-made ones (Wonderkid search,
+  Contract watch, Hidden attributes, Transfer list, Goalkeeper analysis, Physical performance,
+  Scouts, This season).
+- See what players did this season in the list: 40 figures from the game's own counts can be
+  columns, and a filter keeps to those above or below a value in any of them (1.5 key passes per
+  90 minutes and more, say).
+- See what your scouts say of a player, as in the game: the stars they give his ability and his
+  potential, their recommendation and how well they know him. It is in his profile, can be columns
+  of the list, and filters it.
 - Pick several rows with Ctrl+click or Shift+click, and right-click a row for a menu: open, open
   in a new tab, compare, favourite, copy the UID or the name, mass edit.
 - The app opens on **My club**: the club you manage, its money, its next match, the team's
@@ -42,8 +49,8 @@ The game shows a change once you press **Continue** in FM.
   the pointer on a name shows a small profile. A club's logo opens the club, and in a profile
   its name does too: the club a player is on loan at, say, or the one he belongs to.
 - A profile is in tabs under a head that stays in place (a player's: Overview, Attributes,
-  Tactics, Contract, Health, Personal, Development, History); a button gives it the whole
-  window. History lists what the editor wrote for that player, member of staff or club.
+  Tactics, Statistics, Contract, Health, Personal, Development, History); a button gives it the
+  whole window. History lists what the editor wrote for that player, member of staff or club.
 - Keep several profiles open as tabs over the profile: a middle click or Ctrl+Enter opens
   another, a tab can be pinned, each goes back and forward through the profiles it showed,
   Ctrl+Shift+T brings back the one closed last, and two can stand side by side.
@@ -53,8 +60,14 @@ The game shows a change once you press **Continue** in FM.
   commands. The tabs (Ctrl+1 to 7), the list's search (Ctrl+F), Edit (Ctrl+E), Apply (Ctrl+S)
   and Reload data (Ctrl+R) have shortcuts too, with ⌘ on macOS. **Keyboard shortcuts…** in the
   settings lists them and lets you change each.
+- A player's Attributes tab marks the attributes a role asks for, the key and the preferable
+  ones, as the game's own profile does: his best role by itself, or any role you pick. Opened
+  from Scouting's recommendations, it marks the role he was measured for.
 - A player's Tactics tab lists his fit for every role of the lines he can play, and which
   attributes each role leans on.
+- A player's **Statistics** tab has his season by kind of match, and where he stands among those
+  who play his part of the pitch in his league: a radar of the figures that count there, each
+  beside the league's average, and how well he plays beside what he is worth and earns.
 - See each nation's men's and women's national team in the Clubs tab (its **National teams**
   switch), with the players the game lists for its senior team. On Windows and Apple silicon
   Macs, its profile also shows, read only, the year its federation was founded, the nation's
@@ -89,6 +102,9 @@ shows them.
 - **Transfer advice** for a place, with a **Gain** column: how much the best XI would gain with that
   player. **Opportunities**: contracts running out, release clauses, unhappy and listed players.
   **Similar players**, the squad's depth line by line, and who could leave.
+- **Value for money**: who plays best this season for what he costs or earns, among those of his
+  part of the pitch in his own league, with what he is best at. Keep to a league, an age, a value or
+  your budget.
 - **Wonderkids**: how likely a youngster is to reach his potential, how fast he grows against
   others like him, what he gained over 3, 6 and 12 months, his character and injury risk, how good
   he is for his age, his price against his potential and the profit a sale might bring. Weigh two or
@@ -148,6 +164,8 @@ shows them.
 - Heal injuries, lift bans, remove unhappiness, prevent retirement, raise morale and fitness,
   max out attributes, set captains, for one player or a whole team. The menu at the end of a
   player's row in a squad makes him captain or removes his unhappiness.
+- Remove the recurring injuries of a player, in the Medical tab of his profile: they come back
+  again and again, and keep his injury susceptibility high.
 - Prevent the retirement the game plans for a member of staff, a manager included, from his
   profile. Staff have no trait to play on, so the game may plan one again later.
 - **Team at its best** heals, inspires and refreshes a whole team and takes its cohesion and
@@ -326,7 +344,7 @@ game gave apart from what the app added. The app remembers it for the save.
   view keeps the changes of each career. There, give a change a note, undo several at once,
   write an undone one again, and put marks in the history to undo back to.
 - Start a mass edit from a recipe or a **template** of yours, and keep what the form says as a
-  template. In the Changes view, picked changes make one too.
+  template. In the Changes view, picked changes make one too, or a package (see below).
 - Export the player, staff or club list, with its search and filters, to CSV or JSON for a
   spreadsheet or your own tools: attributes, positions, personality, contracts, club finances
   and more, with the in-game date. Players come with their club's UID, which the club export has
@@ -334,6 +352,58 @@ game gave apart from what the app added. The app remembers it for the save.
 - Export your own players from **My club**: the team shown or all the club's teams, its linked B
   team included, with the columns of the player list's export. They are picked by player, so a
   namesake club's players never slip in.
+
+## Scenarios and packages
+
+**Packages…** in the Changes view changes many things at once and shares them:
+
+- **Scenarios**, ready to use: no limit on foreign players in a competition, healthier clubs,
+  every club with the same money, the world's best players at 18 again, better youth setups in
+  the lower leagues, or a golden generation. Pick the competition, league or nation and how much.
+- One of your templates, or a recipe, for a club, a league or a nation.
+- Your own **packages**: made from the changes of a career, or from scenarios put together. Copy
+  one, or export it to a file, and another FM27 player can import it into their own career.
+
+Before anything is written you see every player, club and competition it would change, each value
+before and after, and whom your save does not have. Leave out any part. **Undo this package** takes
+all of it back.
+
+## Automations
+
+**Automations…** in the Changes view does things by itself in this career, while the editor is
+open:
+
+- **When:** every day, a day of the week, every match day, the start of every season, or one day.
+- **What:** look after the first team (Refresh all, Heal all, Lift bans, Inspire all, cohesion,
+  tactics, Boost for the match), keep a value of players at least or at most at a number, give clubs
+  money, apply a template or recipe, tell you of contracts running out, or unfreeze everything.
+- **For whom:** your club, clubs you choose, a league, a nation, the top divisions or everyone.
+
+Six are ready to use. Before you save one you see its next day and what it would change if it ran
+now. It runs once the game stands still on its day; if you play on past that day, it runs the next
+time the game stands still, but for a match day, which is over then.
+
+Each has its history, with **Undo** for what a run changed, and a box that starts and stops it with
+one click. A template is copied into the automation as it is then: a later change of the template
+leaves the automation alone. If you load an older save, what ran after its day is marked as not in
+the save, and runs again when its day comes.
+
+## Realistic career
+
+**Realistic career…** in the settings keeps the game's surprises in one career. You pick the rules,
+and other careers are left alone.
+
+- **What you see:** hide potential ability, hide the hidden attributes and personality, show
+  abilities as ranges (140–159), and show abilities, attributes and traits only of your own players
+  and those your scouts know well. Everyone else has a question mark, and the lists, the filters,
+  the Scouting tab, mass edit and the exports know no more than you do.
+- **What you can change:** abilities and attributes, fitness and morale, contracts and transfers,
+  clubs and finances, competitions, personal details. A group you leave out is closed everywhere,
+  in recipes, packages and automations too, and its freezes are paused. Undo always works.
+
+Its **Report** counts what the editor changed in the career, by group: how many changes, how many
+of them undone, and of how many players and clubs. It also says how often the rules were loosened.
+Copy it as text to share it.
 
 ## Care with your save
 
@@ -347,7 +417,7 @@ Even so: use it with offline, single-player saves, and back up your save before 
 ## Languages and updates
 
 - English, Turkish, Spanish, German, French, Indonesian, Italian, Japanese, Korean, Brazilian
-  and European Portuguese, Russian and Simplified Chinese.
+  and European Portuguese, Russian, Simplified Chinese and Traditional Chinese.
 - The app updates itself on Windows and macOS: one click downloads and installs a new
   version.
 - **Appearance…** in the settings: the interface's scale (80% to 150%), compact, normal or

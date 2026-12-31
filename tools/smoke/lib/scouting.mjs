@@ -2,7 +2,7 @@
 import { VIS } from "./app.mjs";
 
 export const GROUPS = {
-  transfers: ["planner", "recommend", "opportunities", "similar", "agreed"],
+  transfers: ["planner", "recommend", "opportunities", "performers", "similar", "agreed"],
   squad: ["tactic", "depth", "departures"],
   youth: ["wonderkids", "youth", "quality"],
   watch: ["watch"],

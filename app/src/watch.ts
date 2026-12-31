@@ -13,8 +13,11 @@ const NONE: WatchView = { lists: [], notices: [], unread: 0, revision: 0, kept: 
 /** How often the app is asked whether there is news. */
 const POLL_MS = 10_000;
 
-/** Something to tell the user at the foot of the window: a line, or how many notices came while they played. */
-export type Said = { line: string } | { fresh: number };
+/**
+ * Something to tell the user at the foot of the window: a line, how many notices came while they played, or what the
+ * automations did meanwhile.
+ */
+export type Said = { line: string } | { fresh: number } | { ran: string };
 
 let view: WatchView = NONE;
 let said: Said | null = null;
@@ -39,6 +42,12 @@ export function useSaid(): Said | null {
 /** Tells the user `line` at the foot of the window; null puts what is told there away. */
 export function saySomething(line: string | null): void {
   said = line === null ? null : { line };
+  changed();
+}
+
+/** Tells the user there what the automations did. */
+export function sayRan(ran: string): void {
+  said = { ran };
   changed();
 }
 

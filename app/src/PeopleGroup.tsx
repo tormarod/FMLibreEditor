@@ -4,7 +4,7 @@
 // his coaching licence. Each change of the dialog is written at once, logged like any change and undone from the Changes
 // view.
 
-import { useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ClubSearch } from "./ClubSearch";
 import { EditableValue } from "./EditControls";
@@ -36,7 +36,7 @@ import { Fact, RatingList, type RatingRow } from "./ProfileParts";
 import { MOST_KNOWLEDGE } from "./staffStyle";
 import type { Bond, Language, Nation, NationKnowledge, PersonDetails } from "./types";
 import { useModal } from "./useModal";
-import { EditorContext } from "./useProfileEditing";
+import { useEditor } from "./useProfileEditing";
 import { useWriting, type Writing } from "./useWriting";
 
 type PersonEntity = "player" | "staff";
@@ -126,7 +126,7 @@ function nationName({ uid, name, women }: NationKnowledge): string {
 
 /** The group in the profile, and the button that opens its dialog while the game can be written to. */
 export function PeopleGroup({ entity, uid, name, person, knowledge }: PeopleGroupProps) {
-  const { editable, readOnlyNote } = useContext(EditorContext);
+  const { editable, readOnlyNote } = useEditor("personal");
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
@@ -276,6 +276,8 @@ function PeopleDialog({ entity, uid, name, person, knowledge, onClose }: PeopleG
   const dialog = useRef<HTMLDivElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const { busy, error, write } = useWriting(dialog, closeButton, person);
+  // How well he knows a nation is an ability of his.
+  const abilities = useEditor("abilities");
   const [languages, setLanguages] = useState<Language[]>([]);
   const [unread, setUnread] = useState<string | null>(null);
   const [adding, setAdding] = useState<Adding>(null);
@@ -499,7 +501,9 @@ function PeopleDialog({ entity, uid, name, person, knowledge, onClose }: PeopleG
             </div>
           </section>
 
-          {knowledge && <KnowledgeSection uid={uid} knowledge={knowledge} busy={busy} write={write} />}
+          {knowledge && abilities.editable && (
+            <KnowledgeSection uid={uid} knowledge={knowledge} busy={busy} write={write} />
+          )}
         </div>
 
         <div className="ties-status" role="status">
@@ -857,7 +861,7 @@ function LevelSelect({
  * come back. Like healing, it asks no question; Changes undoes it.
  */
 export function InternationalPlan({ uid, retired }: { uid: number; retired: boolean }) {
-  const { editable, readOnlyNote, onEdited } = useContext(EditorContext);
+  const { editable, readOnlyNote, onEdited } = useEditor("personal");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -985,7 +989,7 @@ export function JobsGroup({
  * it asks no question; Changes undoes it. `ready` when there is nothing left of it to do.
  */
 function CoachingPlan({ uid, person, ready }: { uid: number; person: PersonDetails; ready: boolean }) {
-  const { editable, readOnlyNote, onEdited } = useContext(EditorContext);
+  const { editable, readOnlyNote, onEdited } = useEditor("abilities");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

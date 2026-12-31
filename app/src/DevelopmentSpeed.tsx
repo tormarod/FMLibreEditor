@@ -5,7 +5,7 @@
 // game gives counts towards it (see `set_development_speed`, and development.rs in the app). In the Development tab, a
 // target sets the pace that takes him to a current ability by a date (see `set_development_target`).
 
-import { useContext, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   dateFromNumber,
   developmentSpeeds,
@@ -18,7 +18,7 @@ import { describeError, formatNumber } from "./format";
 import { InfoTip } from "./InfoTip";
 import { developmentText as text } from "./labels";
 import type { FmDate } from "./types";
-import { EditorContext } from "./useProfileEditing";
+import { useEditor } from "./useProfileEditing";
 
 /** The paces offered, the game's own first, as the app takes them: +1, +2, +3 and +5 a month. */
 export const DEVELOPMENT_PACES = [0, 100, 200, 300, 500] as const;
@@ -108,7 +108,7 @@ interface PlayerDevelopmentSpeedProps {
  * and a date, from which the app works out the pace that gets him there.
  */
 export function PlayerDevelopmentSpeed({ uid, reread, today, potential }: PlayerDevelopmentSpeedProps) {
-  const { editable, readOnlyNote, onEdited } = useContext(EditorContext);
+  const { editable, readOnlyNote, onEdited } = useEditor("abilities");
   // Null until the app has said.
   const [pace, setPace] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);

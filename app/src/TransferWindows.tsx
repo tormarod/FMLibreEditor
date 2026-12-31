@@ -8,7 +8,7 @@ import { describeError, formatDate, formatDateRange } from "./format";
 import { competitionsText } from "./labels";
 import { GroupTitle } from "./ProfileParts";
 import type { FmDate, TransferWindow, WindowsRead } from "./types";
-import { EditorContext } from "./useProfileEditing";
+import { EditorContext, useEditor } from "./useProfileEditing";
 
 const text = competitionsText.windows;
 
@@ -101,7 +101,7 @@ interface WindowRowProps {
 
 /** A window's days, and under them, while it is being changed, the form with its new ones. */
 function WindowRow({ competition, window, changing, onChange, onSaved }: WindowRowProps) {
-  const { editable, readOnlyNote } = useContext(EditorContext);
+  const { editable, readOnlyNote } = useEditor("competitions");
   const button = useRef<HTMLButtonElement>(null);
   const wasChanging = useRef(false);
 

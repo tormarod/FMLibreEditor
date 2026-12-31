@@ -1,11 +1,11 @@
-import { useContext, useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { EditableValue } from "./EditControls";
 import { freezePositions, frozenPositions } from "./editing";
 import { describeError } from "./format";
 import { InfoTip } from "./InfoTip";
 import { POSITION_LABELS, profileText, type PositionKey } from "./labels";
 import type { PlayerDetails } from "./types";
-import { EditorContext, useEditSession } from "./useProfileEditing";
+import { useEditor, useEditSession } from "./useProfileEditing";
 
 /** Rating bands, best first. `range` is what the legend prints. */
 const TIERS = [
@@ -146,7 +146,7 @@ export function PositionRatings({ ratings }: { ratings: Record<string, number> }
  */
 export function PositionFreeze({ details }: { details: PlayerDetails }) {
   const uid = details.uid;
-  const { editable, readOnlyNote, onEdited } = useContext(EditorContext);
+  const { editable, readOnlyNote, onEdited } = useEditor("abilities");
   const editing = useEditSession() !== null;
   // Whether they are frozen; null until the app has said.
   const [frozen, setFrozen] = useState<boolean | null>(null);

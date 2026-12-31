@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from "react";
-import { AttributeFilters, PLAYER_ATTRIBUTES } from "./AttributeFilters";
+import { AttributeFilters, PLAYER_ATTRIBUTES, type AttributeChoices, type AttributeRow } from "./AttributeFilters";
 import { toPounds } from "./currency";
 import {
   AbilityRangeInputs,
@@ -22,9 +22,19 @@ import {
   type PersonFilterFields,
 } from "./FilterBar";
 import { currencySymbol, formatAmount, formatMoney } from "./format";
-import { playerListText, POSITION_LABELS, profileText, wagePerPeriodShort, type PositionKey } from "./labels";
+import {
+  playerListText,
+  POSITION_LABELS,
+  profileText,
+  scoutsText,
+  wagePerPeriodShort,
+  type PositionKey,
+} from "./labels";
+import { HIDDEN } from "./playerAttributes";
+import { GRADE_CHOICES, STAR_CHOICES } from "./scoutReports";
+import { PLAYER_STATS, STAT_SCALE, STAT_WORDS, toStatBounds } from "./seasonStats";
 import { Picker, SuggestInput, type Suggestion } from "./Suggest";
-import type { KeptLists, PlayerFilter } from "./types";
+import type { KeptLists, PlayerFilter, ScoutsBound } from "./types";
 import { wageMaxToPounds, wageMinToPounds, wagePeriod, wageToShown, type WagePeriod } from "./wagePeriod";
 
 const text = playerListText.filters;
@@ -69,6 +79,13 @@ export interface PlayerFilterFields extends PersonFilterFields {
   transferListed: boolean;
   loanListed: boolean;
   newgens: Newgens;
+  /** Bounds on what he did this season, a row each. */
+  stats: AttributeRow[];
+  /** Whom the user's scouts have a report on, and the least they give him in it, by the values of their choices. */
+  scouted: boolean;
+  scoutsRecommendation: string;
+  scoutsAbility: string;
+  scoutsPotential: string;
 }
 
 export const NO_PLAYER_FILTERS: PlayerFilterFields = {
@@ -92,7 +109,53 @@ export const NO_PLAYER_FILTERS: PlayerFilterFields = {
   transferListed: false,
   loanListed: false,
   newgens: "",
+  stats: [],
+  scouted: false,
+  scoutsRecommendation: "",
+  scoutsAbility: "",
+  scoutsPotential: "",
 };
+
+const isHidden = (key: string) => HIDDEN.some((hidden) => hidden === key);
+
+/** The parts of the list that not every game has read, or that a realistic career keeps from the user. */
+export interface FilterOffer {
+  seasons: boolean;
+  scouts: boolean;
+  potential: boolean;
+  hidden: boolean;
+}
+
+/** The fields of the bar that has only what `offer` says: what the others ask for is left out. */
+export function offeredFields(fields: PlayerFilterFields, offer: FilterOffer): PlayerFilterFields {
+  const { minPotentialAbility, maxPotentialAbility, scouted, scoutsRecommendation, scoutsAbility, scoutsPotential } =
+    NO_PLAYER_FILTERS;
+  return {
+    ...fields,
+    ...(offer.potential ? {} : { minPotentialAbility, maxPotentialAbility }),
+    ...(offer.scouts ? {} : { scouted, scoutsRecommendation, scoutsAbility, scoutsPotential }),
+    attributes: offer.hidden ? fields.attributes : fields.attributes.filter(({ key }) => !isHidden(key)),
+    stats: offer.seasons ? fields.stats : [],
+  };
+}
+
+/** The attributes to pick from while the hidden ones are kept from the user. */
+const OPEN_ATTRIBUTES: AttributeChoices = {
+  ...PLAYER_ATTRIBUTES,
+  groups: PLAYER_ATTRIBUTES.groups.filter(({ keys }) => keys !== HIDDEN),
+};
+
+/** What the scouts' fields ask for; nothing while none of them does. */
+function scoutsBound(fields: PlayerFilterFields): ScoutsBound | undefined {
+  const least = (picked: string) => (picked === "" ? undefined : Number(picked));
+  const bound = {
+    reported: fields.scouted || undefined,
+    recommendation: least(fields.scoutsRecommendation),
+    ability: least(fields.scoutsAbility),
+    potential: least(fields.scoutsPotential),
+  };
+  return Object.values(bound).some((asked) => asked !== undefined) ? bound : undefined;
+}
 
 /** The most pounds the game keeps in a field, an i32: a larger bound would not survive the trip to the lists. */
 const MOST_POUNDS = 2_147_483_647;
@@ -155,6 +218,8 @@ export function toPlayerFilter(fields: PlayerFilterFields, kept: KeptLists): Pla
     transferListed: fields.transferListed || undefined,
     loanListed: fields.loanListed || undefined,
     madeByGame: fields.newgens === "" ? undefined : fields.newgens === "only",
+    stats: toStatBounds(fields.stats),
+    scouts: scoutsBound(fields),
   };
   return filter;
 }
@@ -180,9 +245,17 @@ export function countFilters(filter: PlayerFilter | undefined): number {
     filter.transferListed,
     filter.loanListed,
     filter.madeByGame,
+    ...Object.values(filter.scouts ?? {}),
   ].filter((value) => value !== undefined).length;
-  return single + countPersonFilters(filter);
+  return single + (filter.stats?.length ?? 0) + countPersonFilters(filter);
 }
+
+/** The selects of what the scouts give a player at least. */
+const SCOUTS_SELECTS = [
+  { key: "scoutsRecommendation", label: scoutsText.names.recommendation, choices: GRADE_CHOICES },
+  { key: "scoutsAbility", label: scoutsText.names.ability, choices: STAR_CHOICES },
+  { key: "scoutsPotential", label: scoutsText.names.potential, choices: STAR_CHOICES },
+] as const;
 
 interface PlayerFilterBarProps {
   fields: PlayerFilterFields;
@@ -195,6 +268,8 @@ interface PlayerFilterBarProps {
   madeByGameKnown: boolean;
   /** Whether a human manager runs a club: only then are there players of the user's clubs to leave out. */
   ownsClubs: boolean;
+  /** What there is to filter by (see `offeredFields`). */
+  offer: FilterOffer;
   /** More controls after Clear in the head of the bar, e.g. those of the saved filters. */
   actions?: ReactNode;
 }
@@ -207,8 +282,10 @@ export function PlayerFilterBar({
   genderKnown,
   madeByGameKnown,
   ownsClubs,
+  offer,
   actions,
 }: PlayerFilterBarProps) {
+  const attributes = offer.hidden ? PLAYER_ATTRIBUTES : OPEN_ATTRIBUTES;
   const set = <K extends keyof PlayerFilterFields>(key: K, value: PlayerFilterFields[K]) =>
     onChange({ ...fields, [key]: value });
   const input = <K extends keyof PlayerFilterFields>(key: K) => ({
@@ -327,6 +404,15 @@ export function PlayerFilterBar({
       remove: () => set("newgens", ""),
     });
   }
+  if (fields.scouted) {
+    chips.push({ key: "scouted", label: scoutsText.only, remove: () => set("scouted", false) });
+  }
+  for (const { key, label, choices } of SCOUTS_SELECTS) {
+    const picked = choices.find(({ value }) => value === fields[key]);
+    if (picked) {
+      chips.push({ key, label: text.chipValue(label, picked.label), remove: () => set(key, "") });
+    }
+  }
   {
     const picked = fields.traits.filter((bit) => bit !== NO_TRAIT);
     if (picked.length > 0) {
@@ -338,6 +424,7 @@ export function PlayerFilterBar({
     }
   }
   chips.push(...attributeChips(fields.attributes, PLAYER_ATTRIBUTES, (rows) => set("attributes", rows)));
+  chips.push(...attributeChips(fields.stats, PLAYER_STATS, (rows) => set("stats", rows), "season"));
 
   return (
     <FilterBar
@@ -414,6 +501,21 @@ export function PlayerFilterBar({
               max={input("maxWage")}
             />
           </div>
+          {offer.scouts &&
+            SCOUTS_SELECTS.map(({ key, label, choices }) => (
+              <label key={key} className="filter-field" data-filter={key}>
+                <span>{label}</span>
+                <select value={fields[key]} onChange={(e) => set(key, e.currentTarget.value)}>
+                  <option value="">{text.any}</option>
+                  {choices.map((choice) => (
+                    <option key={choice.value} value={choice.value}>
+                      {choice.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
+          {offer.scouts && <CheckInput label={scoutsText.only} {...input("scouted")} />}
           <CheckInput label={text.freeAgentsOnly} {...input("freeAgents")} />
           <CheckInput label={text.transferListedOnly} {...input("transferListed")} />
           <CheckInput label={text.loanListedOnly} {...input("loanListed")} />
@@ -422,9 +524,18 @@ export function PlayerFilterBar({
             <TraitsInput selected={fields.traits} onChange={(bits) => set("traits", bits)} />
             <AttributeFilters
               rows={fields.attributes}
-              choices={PLAYER_ATTRIBUTES}
+              choices={attributes}
               onChange={(rows) => set("attributes", rows)}
             />
+            {offer.seasons && (
+              <AttributeFilters
+                rows={fields.stats}
+                choices={PLAYER_STATS}
+                onChange={(rows) => set("stats", rows)}
+                words={STAT_WORDS}
+                scale={STAT_SCALE}
+              />
+            )}
           </div>
         </>
       }
@@ -448,12 +559,14 @@ export function PlayerFilterBar({
           min={input("minCurrentAbility")}
           max={input("maxCurrentAbility")}
         />
-        <AbilityRangeInputs
-          label={text.potentialAbility}
-          title={text.potentialAbilityTitle}
-          min={input("minPotentialAbility")}
-          max={input("maxPotentialAbility")}
-        />
+        {offer.potential && (
+          <AbilityRangeInputs
+            label={text.potentialAbility}
+            title={text.potentialAbilityTitle}
+            min={input("minPotentialAbility")}
+            max={input("maxPotentialAbility")}
+          />
+        )}
         <NationInput
           {...input("nation")}
           secondary={fields.nationSecondary}

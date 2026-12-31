@@ -11,7 +11,7 @@ import { clubRecordText as text, profileTabsText } from "./labels";
 import { inputClass, type Verdict } from "./moveTerms";
 import { GroupTitle } from "./ProfileParts";
 import { useModal } from "./useModal";
-import { EditorContext } from "./useProfileEditing";
+import { EditorContext, useEditor } from "./useProfileEditing";
 
 /** The day the game is on, as a number like 20290630; 0 where it cannot be read. */
 export function useToday(): number {
@@ -46,7 +46,7 @@ interface RecordRowProps {
 
 /** One thing of a list. */
 export function RecordRow({ name, value, detail, over = false, onOpen }: RecordRowProps) {
-  const { editable } = useContext(EditorContext);
+  const { editable } = useEditor("clubs");
   const id = useId();
   return (
     <li className={over ? "record-row over" : "record-row"}>
@@ -95,7 +95,7 @@ export function useFolded(limit: number): {
 
 /** The foot of a group: the rest of a long list, and the button that opens a dialog. */
 export function RecordFoot({ more, label, onOpen }: { more?: ReactNode; label: string; onOpen: () => void }) {
-  const { editable, readOnlyNote } = useContext(EditorContext);
+  const { editable, readOnlyNote } = useEditor("clubs");
   return (
     <div className="ties-foot record-foot">
       {more}

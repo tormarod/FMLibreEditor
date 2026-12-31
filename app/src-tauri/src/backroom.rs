@@ -233,7 +233,7 @@ pub(crate) fn build_backroom(
     let connection = guard.as_mut().ok_or_else(not_connected)?;
     let club = connection.clubs.get(club).ok_or_else(|| not_found(Entity::Club, club))?.clone();
     // Refused once, not once for every place.
-    if let Some(lock) = connection.session.structure_lock() {
+    if let Some(lock) = connection.session.staff_lock() {
         return Err(MoveError::Locked(lock).into());
     }
     let batch = connection.fresh_id();

@@ -83,7 +83,15 @@ import type {
   SquadSort,
   TeamAction,
 } from "./types";
-import { askToLeave, EditorContext, ProfileSlotContext, type LeaveGuard } from "./useProfileEditing";
+import {
+  askToLeave,
+  EditorContext,
+  ProfileSlotContext,
+  useEditor,
+  useFieldsEditor,
+  type EditorState,
+  type LeaveGuard,
+} from "./useProfileEditing";
 
 /**
  * The club's teams with their players, read again whenever `version` changes: the game data was read or written. Like
@@ -163,10 +171,11 @@ function sortValue(player: SquadPlayer, by: SquadSort): string | number | null {
     }
     case "age":
       return player.age;
+    // One of 0 is an ability the user is not shown.
     case "currentAbility":
-      return player.currentAbility;
+      return player.currentAbility || null;
     case "potentialAbility":
-      return player.potentialAbility;
+      return player.potentialAbility || null;
     case "condition":
       return player.condition;
     case "matchSharpness":
@@ -686,7 +695,6 @@ export function SquadTab(props: SquadTabProps) {
           <div className="squad-actions">
             <TeamActions
               team={team}
-              editable={editable}
               busy={writing}
               onAction={(action) => void act(team, action)}
               onTactics={() => setTacticsTeam(team)}
@@ -705,7 +713,6 @@ export function SquadTab(props: SquadTabProps) {
           <div className="squad-actions">
             <TeamFreezes
               team={team}
-              editable={editable}
               busy={writing}
               onFreeze={(kind, on) => void freeze(team, kind, on)}
               onBoost={(on) => void boost(team, on)}
@@ -742,7 +749,7 @@ export function SquadTab(props: SquadTabProps) {
                   {sortHeader("position")}
                   {sortHeader("age", "num")}
                   {sortHeader("currentAbility", "num")}
-                  {sortHeader("potentialAbility", "num")}
+                  {sortHeader("potentialAbility", "num col-potential")}
                   {sortHeader("condition", "num")}
                   {sortHeader("matchSharpness", "num")}
                   {sortHeader("jadedness", "num")}
@@ -917,8 +924,6 @@ type MenuPick = TeamButton | "massEdit" | "register" | "chooseButtons";
 
 interface TeamActionsProps {
   team: ClubTeam;
-  /** Whether the game can be written to. */
-  editable: boolean;
   /** Whether a write is under way. */
   busy: boolean;
   onAction: (action: TeamAction) => void;
@@ -950,11 +955,10 @@ interface TeamActionsProps {
  * wraps when they are more than a line holds; the menu keeps the others. Heal all and Lift bans say how many players
  * are injured or banned and wait until somebody is, Max cohesion until somebody's cohesion can be read and Max tactics
  * and Set tactics until somebody's familiarity with the tactic can; every one waits while the game cannot be written
- * to, and says why, as a button or as an item of the menu.
+ * to, or while what it changes is closed (see `useEditor`), and says why, as a button or as an item of the menu.
  */
 function TeamActions({
   team,
-  editable,
   busy,
   onAction,
   onTactics,
@@ -965,7 +969,11 @@ function TeamActions({
   onRegister,
   moreRef,
 }: TeamActionsProps) {
-  const { readOnlyNote, registersSquads } = useContext(EditorContext);
+  const { editable, registersSquads } = useContext(EditorContext);
+  const abilities = useEditor("abilities");
+  const fitness = useEditor("fitness");
+  const contracts = useEditor("contracts");
+  const fields = useFieldsEditor("player");
   const chosen = useTeamButtons();
   // Whether the Choose buttons dialog is up; once it closes, focus goes back to More actions, which opened it.
   const [choosing, setChoosing] = useState(false);
@@ -983,13 +991,15 @@ function TeamActions({
   // Those who play here and whose familiarity with the team's tactic the editor can read, and so set.
   const tactical = team.players.filter((player) => player.playsHere && player.tactics !== null).length;
   const empty = team.players.length === 0;
-  // What a button's hover text says: why it waits, or else what it does.
-  const hover = (does: string, waiting: string | null) => (!editable ? readOnlyNote : (waiting ?? does));
+  // What a button's hover text says and whether it waits: why it does, or else what it does.
+  const state = ({ editable: open, readOnlyNote }: EditorState, does: string, waiting: string | null) => ({
+    title: open ? (waiting ?? does) : readOnlyNote,
+    waiting: !open || waiting !== null,
+  });
   const single = (action: TeamButton, label: string, does: string, waiting: string | null): MenuAction<TeamButton> => ({
     action,
     label,
-    title: hover(does, waiting),
-    waiting: !editable || waiting !== null,
+    ...state(action === "maxAttributes" || action === "batchTraits" ? abilities : fitness, does, waiting),
   });
   // Every action, in the order of `TEAM_BUTTONS`.
   const actions: MenuAction<TeamButton>[] = [
@@ -1018,8 +1028,7 @@ function TeamActions({
     {
       action: "massEdit",
       label: massEditText.button + "…",
-      title: hover(templateText.teamMassTitle, empty ? text.empty : null),
-      waiting: !editable || empty,
+      ...state(fields, templateText.teamMassTitle, empty ? text.empty : null),
       dialog: true,
     },
     // So is the squad's registration, for the club's teams together, where the editor knows this version's lists.
@@ -1028,8 +1037,7 @@ function TeamActions({
           {
             action: "register" as const,
             label: `${registrationText.title}…`,
-            title: hover(registrationText.openTitle, null),
-            waiting: !editable,
+            ...state(contracts, registrationText.openTitle, null),
             dialog: true,
           },
         ]
@@ -1102,8 +1110,6 @@ function TeamActions({
 
 interface TeamFreezesProps {
   team: ClubTeam;
-  /** Whether the game can be written to. */
-  editable: boolean;
   /** Whether a write is under way. */
   busy: boolean;
   onFreeze: (kind: FreezeKind, on: boolean) => void;
@@ -1176,17 +1182,20 @@ function useMatchDay(clubUid: number, index: number, version: number, ask: boole
  * The boxes that freeze the attributes, the energy and match sharpness, and the positions of every player in the shown
  * team, and after them the one that boosts it for the match of the day. A box is ticked when all of them are frozen,
  * or boosted, and half ticked, with how many are, when some are; ticking it then covers the others too. They wait while
- * the game cannot be written to, and say why; the one that boosts also waits for a day the team plays a match, and says
- * when it plays next, while none of its players is boosted. An (i) after it says that a boost lasts one match day.
+ * the game cannot be written to, or what they hold is closed, and say why; the one that boosts also waits for a day the
+ * team plays a match, and says when it plays next, while none of its players is boosted. An (i) after it says that a
+ * boost lasts one match day.
  * Last, the development speed of its players (see `DevelopmentSpeed`): theirs when they share one, Mixed when not.
  * A national team's squad has the three boxes that freeze alone (no `onBoost`, no `onDevelopment`).
  */
-export function TeamFreezes({ team, editable, busy, onFreeze, onBoost, onDevelopment, version }: TeamFreezesProps) {
-  const { readOnlyNote } = useContext(EditorContext);
+export function TeamFreezes({ team, busy, onFreeze, onBoost, onDevelopment, version }: TeamFreezesProps) {
+  const abilities = useEditor("abilities");
+  const fitness = useEditor("fitness");
   const total = team.players.length;
   const boosted = team.players.filter((player) => player.boosted).length;
   // A boost is given only on a day the team plays a match; one that holds can always be put back.
-  const match = useMatchDay(team.clubUid, team.index, version, onBoost !== undefined && editable && total > 0);
+  const asksMatch = onBoost !== undefined && abilities.editable && total > 0;
+  const match = useMatchDay(team.clubUid, team.index, version, asksMatch);
   const matchToday = match.asked && "day" in match && match.day.today;
   const boostTitle =
     boosted > 0 || matchToday
@@ -1196,6 +1205,10 @@ export function TeamFreezes({ team, editable, busy, onFreeze, onBoost, onDevelop
         : "error" in match
           ? match.error
           : text.boostNoMatch(match.day.next ? formatDate(match.day.next) : null);
+  // Why what `editor` tells of waits, if it does.
+  const waits = ({ editable, readOnlyNote }: EditorState): string | null =>
+    !editable ? readOnlyNote : total === 0 ? text.empty : null;
+  const closed = waits(abilities);
   const boxes: { kind: FreezeKind; label: string; title: string; frozen: number }[] = [
     {
       kind: "attributes",
@@ -1219,35 +1232,38 @@ export function TeamFreezes({ team, editable, busy, onFreeze, onBoost, onDevelop
 
   return (
     <div className="squad-freezes" role="group" aria-label={text.freezeLabel}>
-      {boxes.map(({ kind, label, title, frozen }) => (
-        <FreezeBox
-          key={kind}
-          label={label}
-          title={!editable ? readOnlyNote : total === 0 ? text.empty : title}
-          frozen={frozen}
-          total={total}
-          waiting={!editable || total === 0}
-          busy={busy}
-          onChange={(on) => onFreeze(kind, on)}
-        />
-      ))}
+      {boxes.map(({ kind, label, title, frozen }) => {
+        const why = kind === "fitness" ? waits(fitness) : closed;
+        return (
+          <FreezeBox
+            key={kind}
+            label={label}
+            title={why ?? title}
+            frozen={frozen}
+            total={total}
+            waiting={why !== null}
+            busy={busy}
+            onChange={(on) => onFreeze(kind, on)}
+          />
+        );
+      })}
       {/* What freezing covers, then how it works. */}
       <InfoTip label={appText.freezeInfo.label} note={`${text.freezeHint} ${appText.freezeInfo.note}`} />
       <FreezeRulesButton
         entity="player"
         people={team.players.map(({ uid, name }) => ({ uid, name }))}
         subject={`${teamLabel(team)} · ${text.players(total)}`}
-        disabled={!editable || total === 0}
-        note={!editable ? readOnlyNote : total === 0 ? text.empty : freezerText.title}
+        disabled={closed !== null}
+        note={closed ?? freezerText.title}
       />
       {onBoost && (
         <>
           <FreezeBox
             label={text.boost}
-            title={!editable ? readOnlyNote : total === 0 ? text.empty : boostTitle}
+            title={closed ?? boostTitle}
             frozen={boosted}
             total={total}
-            waiting={!editable || total === 0 || (boosted === 0 && !matchToday)}
+            waiting={closed !== null || (boosted === 0 && !matchToday)}
             busy={busy}
             onChange={onBoost}
           />
@@ -1257,8 +1273,8 @@ export function TeamFreezes({ team, editable, busy, onFreeze, onBoost, onDevelop
       {onDevelopment && (
         <DevelopmentSpeedSelect
           value={teamSpeed(team)}
-          title={!editable ? readOnlyNote : total === 0 ? text.empty : developmentText.title}
-          waiting={!editable || total === 0}
+          title={closed ?? developmentText.title}
+          waiting={closed !== null}
           busy={busy}
           onChange={onDevelopment}
         />
@@ -1426,13 +1442,14 @@ function SquadRow({ player, index, role, editable, busy, cells, onAction, onOpen
   /** The cell of a value that a click turns into its input, where the game can be written to. */
   const valueCell = (by: keyof typeof VALUE_COLUMNS, value: ReactNode) => {
     const column: CellColumn = VALUE_COLUMNS[by];
+    const className = by === "potentialAbility" ? "num col-potential" : "num";
     const cell =
       editable && cells.editable(column) ? (
-        <td className="num cell-click" {...startOnClick(() => cells.begin(player, index, column))}>
+        <td className={`${className} cell-click`} {...startOnClick(() => cells.begin(player, index, column))}>
           {value}
         </td>
       ) : (
-        <td className="num">{value}</td>
+        <td className={className}>{value}</td>
       );
     return cells.draw(player, column, cell);
   };
@@ -1492,7 +1509,7 @@ function SquadRow({ player, index, role, editable, busy, cells, onAction, onOpen
       <td className="num">{player.tactics ?? <span className="muted">{profileText.none}</span>}</td>
       <td className="col-actions">
         {player.playsHere && (
-          <SquadRowMenu player={player} holds={role} editable={editable} busy={busy} onPick={onAction} />
+          <SquadRowMenu player={player} holds={role} busy={busy} onPick={onAction} />
         )}
       </td>
     </tr>

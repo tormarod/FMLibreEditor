@@ -60,6 +60,9 @@ morale = 0x264            # u8, 1..20
 # u64, in the person, 0x40 earlier as on Windows: Messi reads bits 7 10 16 17 19 20 49 51, as FMRTE shows them.
 traits = 0x308
 injuries = 0xF0           # pointer to the injury record; null for a player who was never injured
+# The injuries that keep coming back to him (see layout.toml), 8 bytes earlier than on Windows. Read by pdalu on Steam
+# build 27314995 (Apple silicon, #457): 918 of 66,733 players have one or more, 32 all three.
+recurring_injuries = 0x204
 # i32, pounds: the transfer value, 8 bytes earlier than on Windows, right before the asking price. On the Arsenal save
 # (4 July 2027) 1,017 players read 300,000,000, "Not for Sale" (Lamine Yamal, Alexia Putellas); Phil Foden reads
 # 144,244,816, Cole Palmer 154,739,659, Florian Wirtz 122,385,266; 335 young players read -1.
@@ -486,6 +489,79 @@ players = 0x80            # in one: the root of the map of players (the map at +
 person = 0x20             # in a node: u32, the person's id
 history = 0x28            # in a node: (begin, end, capacity) of 12-byte entries
 player_person = 0x390     # in a player: u32, the person's id, as [retirement] and [selection] read it
+
+# What a player did this season, as on Windows (docs/recon/fm27-season-stats.md), where his record follows the one
+# [familiarity] reads: 8 bytes earlier here, as every field of a player before his person block is. Read on Steam build
+# 27314995, Apple silicon (19 July 2027): all 40,312 players of that save point at a record that names them, 19,514 of
+# them with a block of the league, the cups and the continental matches together, and the three add up to it in each.
+[season_stats]
+record = 0x100
+player_person = 0x390
+person = 0x60
+friendly = 0x20
+league = 0x28
+cup = 0x30
+continental = 0x38
+club = 0x48
+# In a block:
+detail_record = 0x00      # pointer to the finer counts
+ratings = 0x08            # u16, his match ratings added up, in tenths
+minutes = 0x0A            # u16
+starts = 0x0C             # u8 from here on
+substitute = 0x0D         # matches he came on in
+rated = 0x0E              # matches he got a rating in
+goals = 0x0F
+assists = 0x10
+conceded = 0x11           # by a goalkeeper
+penalties_taken = 0x12
+penalties_scored = 0x13
+player_of_the_match = 0x14
+red_cards = 0x15
+yellow_cards = 0x16
+clean_sheets = 0x17
+
+# The finer counts, each a u16; the expected goals and assists in hundredths. A goalkeeper has his saves where the others
+# have their headers: the ones he held at `headers`, the ones he parried at `headers_won`.
+[season_stats.detail]
+passes = 0x08
+passes_completed = 0x0A
+tackles = 0x0C
+tackles_won = 0x0E
+headers = 0x10
+headers_won = 0x12
+dribbles = 0x14
+fouls = 0x16
+shots = 0x1A
+shots_on_target = 0x1C
+saves_tipped = 0x32       # a goalkeeper's; the others have crosses in open play there
+xg_faced = 0x34           # a goalkeeper's: the expected goals of the shots on target he faced
+key_passes = 0x36
+interceptions = 0x3C
+chances_created = 0x3E
+possession_lost = 0x44
+possession_won = 0x46
+xg = 0x48
+xa = 0x4A
+clearances = 0x4C
+progressive_passes = 0x64
+crosses = 0x70
+crosses_completed = 0x72
+shots_blocked = 0x74
+
+# What a human manager's scouts reported of players (docs/recon/fm27-scout-reports.md): a list in the manager's block of
+# pointers to the reports, one for each player scouted. As on Windows (see layout.toml), at the same place of the manager's
+# object, though the block starts 8 bytes earlier here. Read on Steam build 27314995, Apple silicon (19 July 2027): 1,670
+# reports, every one on a player of the save. Taken only where the entries are reports on players of the save.
+[scout_reports]
+list = 0x110              # in the manager's own block, as `unsackable`: (begin, end, capacity)
+player = 0x00             # in a report: pointer to the player's identity block
+date = 0x18               # u16 day of year (low 9 bits) + u16 year
+detail = 0x30             # pointer to the record with the rest
+recommendation = 0x3C     # u8, 0..100
+ability = 0x3D            # 2 u8, the least and the most stars, 1..20
+knowledge = 0x3F          # u8, percent
+level = 0x40              # u8, the game's step for it, 0..5
+potential = 0x82          # in the record: 2 u8, as `ability`
 
 # As on Windows, right after the contract pointer (+0x2F0 here, +0x330 there): a record of the player's other
 # contracts, whose first slot points at his loan contract (db::LOAN_CONTRACT), laid out as a contract up to the squad

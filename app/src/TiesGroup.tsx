@@ -17,7 +17,7 @@ import { Fact } from "./ProfileParts";
 import { RegistrationDialog } from "./RegistrationDialog";
 import type { ClubSummary, Nation, PlayerDetails, Tie, TieKind } from "./types";
 import { useModal } from "./useModal";
-import { EditorContext } from "./useProfileEditing";
+import { EditorContext, useEditor } from "./useProfileEditing";
 
 /** The name of a homegrown rule: the game's, or its number for one without a name here. */
 export function ruleLabel(code: number): string {
@@ -81,7 +81,8 @@ function TieLine({ tie, rule = true, open = false }: { tie: Tie; rule?: boolean;
  * his ties, and the one with the lists his club registers its squad on.
  */
 export function TiesGroup({ details }: { details: PlayerDetails }) {
-  const { editable, readOnlyNote, registersSquads } = useContext(EditorContext);
+  const { editable, readOnlyNote, registersSquads } = useEditor("personal");
+  const contracts = useEditor("contracts");
   const [open, setOpen] = useState<"ties" | "registration" | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const registrationButton = useRef<HTMLButtonElement>(null);
@@ -133,8 +134,8 @@ export function TiesGroup({ details }: { details: PlayerDetails }) {
             type="button"
             className="heal-toggle"
             aria-haspopup="dialog"
-            disabled={!editable}
-            data-tip={editable ? registrationText.openTitle : readOnlyNote}
+            disabled={!contracts.editable}
+            data-tip={contracts.editable ? registrationText.openTitle : contracts.readOnlyNote}
             onClick={() => setOpen("registration")}
           >
             {registrationText.title}

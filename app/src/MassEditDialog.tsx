@@ -36,9 +36,18 @@ import {
   type TemplateDraft,
 } from "./massDraft";
 import { STEP_FIELDS } from "./templateWords";
-import type { EditField, Entity, LoggedChange, MassFilters, MassPreview, MassReport, Template } from "./types";
+import type {
+  EditEntity,
+  EditField,
+  Entity,
+  LoggedChange,
+  MassFilters,
+  MassPreview,
+  MassReport,
+  Template,
+} from "./types";
 import { useModal } from "./useModal";
-import { askToLeave, EditorContext } from "./useProfileEditing";
+import { askToLeave, EditorContext, useFieldsEditor } from "./useProfileEditing";
 
 /** What a mass edit applies to: the list as it was when the dialog opened, or a club's staff. */
 export interface MassScope {
@@ -83,12 +92,13 @@ interface MassEditButtonProps {
 }
 
 /**
- * The Mass edit button of a list's toolbar, and the dialog it opens (nothing while the game cannot be written to). The
+ * The Mass edit button of a list's toolbar, and the dialog it opens: nothing while the game cannot be written to, or
+ * the user closed all there is to change. The
  * dialog applies to what the list selects when it is opened; the list cannot change while the dialog is up. Edits
  * pending in the open profile are asked about before the dialog opens (see `askToLeave`).
  */
 export function MassEditButton({ entity, filters, list }: MassEditButtonProps) {
-  const { editable } = useContext(EditorContext);
+  const { editable } = useFieldsEditor(entity);
   const [scope, setScope] = useState<MassScope | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
@@ -674,17 +684,17 @@ function SaveAsTemplate({ template }: { template: Template | null }) {
 }
 
 /** "Name", "UID": the column heads of the tables of people and clubs. */
-const idHead = (entity: Entity) => (entity === "staff" ? profileText.id : profileText.uid);
+const idHead = (entity: EditEntity) => (entity === "staff" ? profileText.id : profileText.uid);
 
 interface PreviewTableProps {
-  entity: Entity;
-  preview: MassPreview;
+  entity: EditEntity;
+  preview: Pick<MassPreview, "changes" | "rows" | "heals" | "keepsPlaying">;
   /** The editable fields by key, to turn stored values into shown ones. */
   fields: ReadonlyMap<string, EditField>;
 }
 
 /** The first changes of a preview, as "Finishing 17 → 20", and how many more there are. */
-function PreviewTable({ entity, preview, fields }: PreviewTableProps) {
+export function PreviewTable({ entity, preview, fields }: PreviewTableProps) {
   const { rows, heals, keepsPlaying } = preview;
   const listed = rows.length + heals.length + keepsPlaying.length;
   if (listed === 0) {
@@ -753,8 +763,13 @@ function PreviewTable({ entity, preview, fields }: PreviewTableProps) {
   );
 }
 
+interface SkippedListProps {
+  entity: EditEntity;
+  preview: Pick<MassPreview, "skipped" | "skippedCount" | "left">;
+}
+
 /** The values a preview leaves alone, with the reasons, behind a line that opens the list. */
-function SkippedList({ entity, preview }: { entity: Entity; preview: MassPreview }) {
+export function SkippedList({ entity, preview }: SkippedListProps) {
   const more = preview.skippedCount - preview.skipped.length;
   return (
     <details className="mass-skipped">

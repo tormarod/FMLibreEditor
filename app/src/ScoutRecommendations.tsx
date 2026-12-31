@@ -9,6 +9,8 @@ import { currencySymbol, describeError, fold, formatMoney, formatNumber, formatP
 import { InfoTip } from "./InfoTip";
 import { intlLocale } from "./i18n";
 import { positionLabel, scoutingText as text, wagePerPeriodShort } from "./labels";
+import { abilityText } from "./realistic";
+import { markRole } from "./RoleMarks";
 import {
   ClubLine,
   type CompareAsk,
@@ -170,9 +172,9 @@ function sortValue(entry: Ranked, by: AdviceSort): number | string | null {
     case "age":
       return s.player.age;
     case "ca":
-      return s.player.currentAbility;
+      return s.player.currentAbility || null;
     case "pa":
-      return s.player.potentialAbility;
+      return s.player.potentialAbility || null;
     case "fit":
       return s.fit;
     case "gain":
@@ -331,6 +333,17 @@ export function ScoutRecommendations({
       {extra}
     </SortHeader>
   );
+
+  // His profile marks the attributes of the role he was measured for: the one with the ball, unless only the other was
+  // asked for.
+  const openMeasured = (f: Fitting) => {
+    if (brief.outOfPossession && !brief.inPossession) {
+      markRole(f.player.uid, "outOfPossession", f.outOfPossessionRole);
+    } else {
+      markRole(f.player.uid, "inPossession", f.inPossessionRole);
+    }
+    onOpen(f.player);
+  };
 
   const roleNames = [brief.inPossession, brief.outOfPossession].filter(Boolean).map(roleName);
   const more = result !== null && result.suggestions.length >= limit && limit < MOST && result.eligible > limit;
@@ -494,7 +507,11 @@ export function ScoutRecommendations({
         {error && <div className="banner scout-banner">{error}</div>}
 
         {result && (
-          <OwnOptions squad={result.squad} line={statusOf.get(LINE_OF_POSITION[brief.position] ?? "")} onOpen={onOpen} />
+          <OwnOptions
+            squad={result.squad}
+            line={statusOf.get(LINE_OF_POSITION[brief.position] ?? "")}
+            onOpen={openMeasured}
+          />
         )}
 
         <div className="scout-toolbar">
@@ -528,7 +545,7 @@ export function ScoutRecommendations({
                   {header("name", text.columns.player, "col-name")}
                   {header("age", text.columns.age, "num")}
                   {header("ca", text.columns.ca, "num")}
-                  {header("pa", text.columns.pa, "num")}
+                  {header("pa", text.columns.pa, "num col-potential")}
                   {header("fit", text.columns.fit)}
                   {gains && header("gain", text.columns.gain, "num scout-col-gain", undefined, text.gainTitle)}
                   {header("probability", text.columns.probability, "num scout-col-probability", <ProbabilityInfo />)}
@@ -549,7 +566,7 @@ export function ScoutRecommendations({
                       rank={rank}
                       suggestion={suggestion}
                       gains={gains}
-                      onOpen={onOpen}
+                      onOpen={() => openMeasured(suggestion)}
                       actions={{
                         onCompare: () =>
                           onCompare({
@@ -587,7 +604,7 @@ function OwnOptions({
 }: {
   squad: Fitting[];
   line: DepthLine | undefined;
-  onOpen: (player: PlayerSummary) => void;
+  onOpen: (own: Fitting) => void;
 }) {
   return (
     <section className="scout-own" aria-label={text.own.heading}>
@@ -610,7 +627,7 @@ function OwnOptions({
             <span>{text.columns.player}</span>
             <span className="num">{text.columns.age}</span>
             <span className="num">{text.columns.ca}</span>
-            <span className="num">{text.columns.pa}</span>
+            <span className="num col-potential">{text.columns.pa}</span>
             <span>{text.columns.fit}</span>
             <span>{text.columns.role}</span>
             <span>{text.own.position}</span>
@@ -618,11 +635,11 @@ function OwnOptions({
           {squad.slice(0, 5).map((f) => (
             <li key={f.player.uid}>
               <span className="scout-own-name">
-                <PlayerName player={f.player} onOpen={onOpen} />
+                <PlayerName player={f.player} onOpen={() => onOpen(f)} />
               </span>
               <span className="num muted">{f.player.age ?? text.none}</span>
-              <span className="num">{f.player.currentAbility}</span>
-              <span className="num muted">{f.player.potentialAbility}</span>
+              <span className="num">{abilityText(f.player.currentAbility)}</span>
+              <span className="num muted col-potential">{abilityText(f.player.potentialAbility)}</span>
               <FitBar fit={f.fit} title={fitTitle(f)} />
               <RoleAbbreviations inPossession={f.inPossessionRole} outOfPossession={f.outOfPossessionRole} />
               <span className="muted">{familiarity(f.positionRating)}</span>
@@ -665,7 +682,7 @@ function SuggestionRow({
   suggestion: Suggestion;
   /** Whether the table has the Gain column. */
   gains: boolean;
-  onOpen: (player: PlayerSummary) => void;
+  onOpen: () => void;
   actions: RowHandlers;
 }) {
   const level = s.probability >= 70 ? "good" : s.probability >= 50 ? "ok" : "poor";
@@ -684,8 +701,8 @@ function SuggestionRow({
         <PlayerName player={s.player} onOpen={onOpen} sub={<ClubLine player={s.player} owner={owner} />} />
       </td>
       <td className="num">{s.player.age ?? text.none}</td>
-      <td className="num scout-ca">{s.player.currentAbility}</td>
-      <td className="num muted">{s.player.potentialAbility}</td>
+      <td className="num scout-ca">{abilityText(s.player.currentAbility)}</td>
+      <td className="num muted col-potential">{abilityText(s.player.potentialAbility)}</td>
       <td>
         <FitBar fit={s.fit} title={fitTitle(s)} />
         {/* The roles he was measured for: those asked for, or the best of the position's for him. */}

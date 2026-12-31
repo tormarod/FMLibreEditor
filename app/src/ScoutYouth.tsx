@@ -9,11 +9,12 @@ import { applyEdits, isoFromNumber, numberFromIso, readValues } from "./editing"
 import { birthCityList, fieldTable, nationList } from "./fieldTables";
 import { describeError, formatDate, formatNumber } from "./format";
 import { InfoTip } from "./InfoTip";
-import { editText, fieldLabel, positionLabel, scoutingText, teamLabel } from "./labels";
+import { editText, fieldLabel, playerListText, positionLabel, scoutingText, teamLabel } from "./labels";
 import { ClubLogo, NationFlag, PICTURE_SIZE, WithPicture } from "./Picture";
+import { abilityText, isUnknown, useRealistic } from "./realistic";
 import { youthIntakes } from "./scoutApi";
 import { PlayerName } from "./ScoutParts";
-import { EditorContext } from "./useProfileEditing";
+import { EditorContext, useEditor } from "./useProfileEditing";
 import type {
   City,
   EditField,
@@ -201,14 +202,18 @@ function IntakeSummary({ intake }: { intake: Intake }) {
   const players = intake.players;
   const average = players.reduce((sum, p) => sum + Math.max(0, p.player.potentialAbility), 0) / players.length;
   const best = players[0];
+  // Where a potential is kept from the user there is neither an average nor a best one to tell.
+  const told = players.every(({ player }) => !isUnknown(player.potentialAbility));
   const lent = players.filter((p) => p.onLoanAt !== null).length;
   return (
     <p className="scout-youth-summary">
-      {text.summary(
-        players.length,
-        formatNumber(average, { maximumFractionDigits: 0 }),
-        `${best.player.name} (${best.player.potentialAbility})`,
-      )}
+      {told
+        ? text.summary(
+            players.length,
+            abilityText(Math.round(average)),
+            `${best.player.name} (${abilityText(best.player.potentialAbility)})`,
+          )
+        : playerListText.count(players.length)}
       {lent > 0 && ` · ${text.lent(lent)}`}
     </p>
   );
@@ -224,8 +229,11 @@ interface IntakeTableProps {
 }
 
 function IntakeTable({ intake, editing, onEdit, onSaved, onClose, onOpen }: IntakeTableProps) {
-  const { editable, readOnlyNote } = useContext(EditorContext);
-  const columns = 8;
+  // The editor leaves out what is closed: it opens while anything of it is left.
+  const personal = useEditor("personal");
+  const abilities = useEditor("abilities");
+  const { editable, readOnlyNote } = personal.editable ? personal : abilities;
+  const columns = useRealistic().hidePotential ? 7 : 8;
   return (
     <table className="grid scout-grid scout-youth-grid">
       <thead>
@@ -236,7 +244,7 @@ function IntakeTable({ intake, editing, onEdit, onSaved, onClose, onOpen }: Inta
           <th>{text.columns.nation}</th>
           <th>{text.columns.city}</th>
           <th className="num">{text.columns.ca}</th>
-          <th className="num">{text.columns.pa}</th>
+          <th className="num col-potential">{text.columns.pa}</th>
           <th className="scout-col-actions">
             <span className="sr-only">{text.columns.actions}</span>
           </th>
@@ -276,8 +284,8 @@ function IntakeTable({ intake, editing, onEdit, onSaved, onClose, onOpen }: Inta
                   )}
                 </td>
                 <td>{item.city?.name ?? <span className="muted">{scoutingText.none}</span>}</td>
-                <td className="num scout-ca">{p.currentAbility}</td>
-                <td className="num scout-youth-pa">{p.potentialAbility}</td>
+                <td className="num scout-ca">{abilityText(p.currentAbility)}</td>
+                <td className="num scout-youth-pa col-potential">{abilityText(p.potentialAbility)}</td>
                 <td className="scout-col-actions">
                   <button
                     type="button"

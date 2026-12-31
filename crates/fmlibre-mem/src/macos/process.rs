@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 
 use mach2::kern_return::KERN_SUCCESS;
 use mach2::mach_port::{mach_port_deallocate, mach_port_mod_refs};
+use mach2::mach_time::mach_timebase_info;
 use mach2::port::{MACH_PORT_RIGHT_SEND, mach_port_t};
 use mach2::traps::{mach_task_self, task_for_pid};
 use mach2::vm::{mach_vm_allocate, mach_vm_read_overwrite, mach_vm_write};
@@ -145,6 +146,23 @@ impl Process {
         }
         buf.truncate(len as usize);
         Ok(PathBuf::from(std::ffi::OsString::from_vec(buf)))
+    }
+
+    /// The processor time the process has used since it started, over all its threads.
+    pub fn cpu_time(&self) -> Result<Duration> {
+        let mut info: libc::proc_taskinfo = unsafe { std::mem::zeroed() };
+        let size = size_of::<libc::proc_taskinfo>() as c_int;
+        let into = std::ptr::from_mut(&mut info).cast();
+        if unsafe { libc::proc_pidinfo(self.pid as c_int, libc::PROC_PIDTASKINFO, 0, into, size) } != size {
+            return Err(Error::last_posix("proc_pidinfo"));
+        }
+        // Counted in the ticks of the system's clock: 125/3 of a nanosecond on Apple silicon, 1 on Intel.
+        let mut base = mach_timebase_info { numer: 0, denom: 0 };
+        let known = unsafe { mach2::mach_time::mach_timebase_info(&mut base) } == KERN_SUCCESS && base.denom != 0;
+        let (numer, denom) = if known { (base.numer, base.denom) } else { (1, 1) };
+        let ticks = u128::from(info.pti_total_user) + u128::from(info.pti_total_system);
+        let nanos = ticks * u128::from(numer) / u128::from(denom);
+        Ok(Duration::from_nanos(u64::try_from(nanos).unwrap_or(u64::MAX)))
     }
 
     /// Always `None`: games on macOS come as plain app bundles, with no package identity

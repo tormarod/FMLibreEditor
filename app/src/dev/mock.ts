@@ -25,6 +25,7 @@ import {
   wonderkids,
   youthQuality,
 } from "./mockPlanner";
+import { ROLES } from "./mockRoles";
 import {
   eligibility,
   mockWindows,
@@ -51,12 +52,32 @@ import {
 } from "./mockStaff";
 import {
   humanClub as managedClub,
+  type ScoutingFixtures,
   scoutingOpportunities,
   scoutingOverview,
   scoutingSimilar,
   scoutingSuggest,
   youthIntakes,
 } from "./mockScouting";
+import { automationCommand, changedRuns, type AutomationFixtures } from "./mockAutomations";
+import { packageCommand, type PackageFixtures } from "./mockPackages";
+import {
+  covered,
+  coveredProgress,
+  giveReports,
+  groupOf,
+  inScoutsBound,
+  isShut,
+  readsScouts,
+  realisticCommand,
+  rulesNow,
+  scoutsValue,
+  shownOf,
+  shownPlayers,
+  showsAttribute,
+  type RealisticFixtures,
+} from "./mockRealistic";
+import { inSeasonBounds, performers, playerSeason, type SeasonFixtures, seasonValue } from "./mockSeason";
 import { changeWatch, type WatchFixtures, watchedRows, watchLists, watchNews } from "./mockWatch";
 import type {
   ApplyReport,
@@ -130,6 +151,7 @@ import type {
   Health,
   Ban,
   Injury,
+  RecurringInjury,
   LoanDetails,
   Tie,
   Clause,
@@ -181,6 +203,7 @@ import type {
   ClubName,
   MovePreview,
   OpportunityRequest,
+  PerformerRequest,
   PlanRequest,
   MoveTerms,
   PlannedChange,
@@ -188,7 +211,6 @@ import type {
   StadiumName,
   SkippedField,
   Line,
-  Phase,
   RoleFit,
   WonderkidRequest,
 } from "../types";
@@ -444,42 +466,6 @@ const PERSONALITY = [
   "adaptability", "ambition", "loyalty", "pressure", "professionalism", "sportsmanship", "temperament", "controversy",
 ];
 
-/**
- * A handful of roles for `role_fit`, two a phase for each line, with the attributes the core gives them: key, phase,
- * line, key attributes, others.
- */
-const FIT_ROLES: [string, Phase, Line, string[], string[]][] = [
-  ["gk", "inPossession", "goalkeeper", ["handling", "reflexes", "positioning", "one_on_ones"], ["communication", "passing"]],
-  ["bgk", "inPossession", "goalkeeper", ["passing", "kicking", "first_touch", "composure"], ["vision", "decisions"]],
-  ["cb", "inPossession", "centreBack", ["marking", "tackling", "heading", "positioning"], ["concentration", "pace"]],
-  ["bcb", "inPossession", "centreBack", ["passing", "composure", "marking", "tackling"], ["vision", "technique"]],
-  ["fb", "inPossession", "fullBack", ["tackling", "marking", "positioning", "crossing"], ["pace", "stamina"]],
-  ["ifb", "inPossession", "fullBack", ["passing", "tackling", "positioning", "decisions"], ["composure", "teamwork"]],
-  ["wb", "inPossession", "wingBack", ["crossing", "stamina", "work_rate", "pace"], ["dribbling", "tackling"]],
-  ["dm", "inPossession", "defensiveMidfield", ["tackling", "positioning", "anticipation", "passing"], ["teamwork", "stamina"]],
-  ["ap", "inPossession", "centralMidfield", ["passing", "vision", "first_touch", "technique"], ["decisions", "composure"]],
-  ["chm", "inPossession", "centralMidfield", ["passing", "decisions", "teamwork", "work_rate"], ["stamina", "tackling"]],
-  ["am", "inPossession", "attackingMidfield", ["passing", "vision", "technique", "off_the_ball"], ["long_shots", "flair"]],
-  ["w", "inPossession", "wide", ["crossing", "dribbling", "pace", "acceleration"], ["technique", "stamina"]],
-  ["if", "inPossession", "wide", ["dribbling", "finishing", "acceleration", "off_the_ball"], ["first_touch", "composure"]],
-  ["p", "inPossession", "striker", ["finishing", "off_the_ball", "composure", "anticipation"], ["acceleration", "first_touch"]],
-  ["dlf", "inPossession", "striker", ["first_touch", "passing", "strength", "decisions"], ["vision", "teamwork"]],
-  ["sk", "outOfPossession", "goalkeeper", ["rushing_out", "one_on_ones", "reflexes", "command_of_area"], ["acceleration"]],
-  ["cb", "outOfPossession", "centreBack", ["marking", "tackling", "positioning", "heading"], ["strength", "bravery"]],
-  ["scb", "outOfPossession", "centreBack", ["tackling", "aggression", "bravery", "jumping_reach"], ["strength"]],
-  ["fb", "outOfPossession", "fullBack", ["tackling", "marking", "positioning", "concentration"], ["pace", "teamwork"]],
-  ["pfb", "outOfPossession", "fullBack", ["tackling", "work_rate", "acceleration", "aggression"], ["stamina"]],
-  ["wb", "outOfPossession", "wingBack", ["tackling", "stamina", "work_rate", "pace"], ["positioning"]],
-  ["dm", "outOfPossession", "defensiveMidfield", ["tackling", "positioning", "concentration", "anticipation"], ["strength"]],
-  ["cm", "outOfPossession", "centralMidfield", ["tackling", "work_rate", "teamwork", "positioning"], ["stamina"]],
-  ["pcm", "outOfPossession", "centralMidfield", ["work_rate", "stamina", "aggression", "acceleration"], ["teamwork"]],
-  ["oam", "outOfPossession", "attackingMidfield", ["work_rate", "teamwork", "anticipation", "decisions"], ["stamina"]],
-  ["w", "outOfPossession", "wide", ["work_rate", "stamina", "teamwork", "tackling"], ["pace"]],
-  ["tw", "outOfPossession", "wide", ["work_rate", "tackling", "marking", "positioning"], ["stamina"]],
-  ["cfd", "outOfPossession", "striker", ["work_rate", "aggression", "stamina", "acceleration"], ["teamwork"]],
-  ["tcf", "outOfPossession", "striker", ["anticipation", "off_the_ball", "teamwork", "decisions"], ["stamina"]],
-];
-
 /** The positions of a line, on either side, as the core has them. */
 const FIT_POSITIONS: Record<Line, string[]> = {
   goalkeeper: ["gk"],
@@ -501,8 +487,8 @@ function roleFit(player: PlayerDetails): RoleFit[] {
   const factor = (rating: number) =>
     rating >= 18 ? 1 : rating >= 15 ? 0.97 : rating >= 13 ? 0.88 : rating >= 10 ? 0.75 : 0;
   const tenth = (value: number) => Math.round(value * 10) / 10;
-  return FIT_ROLES.filter(([, , line]) => (line === "goalkeeper") === keeper && bestAt(line) >= 10).map(
-    ([key, phase, line, keys, others]) => {
+  return ROLES.filter(({ line }) => (line === "goalkeeper") === keeper && bestAt(line) >= 10).map(
+    ({ key, phase, line, keyAttributes: keys, otherAttributes: others }) => {
       const attributes = [
         ...keys.map((attribute) => ({ key: attribute, value: player.attributes[attribute]?.value ?? 1, weight: 3 })),
         ...others.map((attribute) => ({ key: attribute, value: player.attributes[attribute]?.value ?? 1, weight: 1 })),
@@ -617,6 +603,7 @@ function details(player: PlayerSummary): PlayerDetails {
     jadedness: Math.round(-500 + next() * 600),
     traits: [7, 10, 19, 20, 35, 43, 51].filter(() => next() < 0.4),
     injuries: injuriesOf(player.uid),
+    recurringInjuries: recurringInjuriesOf(player.uid),
     bans: bansOf(player.uid),
     ties: tiesOf(player),
     tieRoom: tieRoomOf(player),
@@ -711,6 +698,21 @@ function injuriesOf(uid: number): Injury[] {
   const injuries = [injury("Hamstring strain", 4, 21, 35)];
   if (uid % 2 === 0) {
     injuries.push(injury("Twisted ankle", 1, 7, 12));
+  }
+  return injuries;
+}
+
+/** The fixture players whose recurring injuries were removed through the editor, by UID, while that is not undone. */
+const recurringRemoved = new Set<number>();
+
+/** The recurring injuries of a fixture player: every third one has one or two, until they are removed. */
+function recurringInjuriesOf(uid: number): RecurringInjury[] {
+  if (uid % 3 !== 0 || recurringRemoved.has(uid)) {
+    return [];
+  }
+  const injuries = [{ name: "Calf strain", times: 3 }];
+  if (uid % 2 === 0) {
+    injuries.push({ name: "Partially torn hamstring", times: 1 });
   }
   return injuries;
 }
@@ -1558,6 +1560,7 @@ function fieldTable(entity: EditEntity): EditField[] {
     scale: EditField["scale"] = "plain",
   ): EditField => ({
     key, entity, kind, scale, min, max, blank: null, choices: null, goalkeeperChoices: null, mass: true,
+    closed: isShut(entity, key),
   });
   // A player's squad number (255: none), squad status and listing are changed one player at a time.
   const playerContract: EditField[] = [
@@ -1909,7 +1912,7 @@ const isPlainChange = (change: LoggedChange): boolean =>
   !change.substitutes &&
   !change.recall &&
   !change.record &&
-  !["injuries", "bans", "retirement", "cohesion", "tactics"].includes(change.field);
+  !["injuries", "recurring_injuries", "bans", "retirement", "cohesion", "tactics"].includes(change.field);
 
 /** `change` as `change_log` lists it: an undone change of a plain field can be written again. */
 const listed = (change: LoggedChange): ListedChange => ({
@@ -2564,6 +2567,11 @@ function applyEdits(entity: EditEntity, uid: number, edits: FieldEdit[]): ApplyR
       report.failed.push({ ...edit, error: failure("edit.unknownField", message, { entity, field: edit.field }) });
       continue;
     }
+    if (field.closed) {
+      const error = failure("guard.closed", `${edit.field} is closed`, { group: groupOf(entity, edit.field) });
+      report.failed.push({ ...edit, error });
+      continue;
+    }
     // Like the real command, a field also takes its blank (a squad number of 255 is none).
     const takes = edit.value === field.blank || (edit.value >= field.min && edit.value <= field.max);
     if (!Number.isInteger(edit.value) || !takes) {
@@ -3029,6 +3037,11 @@ function undoChange(id: number): LoggedChange {
   }
   if (entry.field === "bans") {
     liftedPlayers.delete(entry.uid);
+    entry.undoneAt = Date.now();
+    return { ...entry };
+  }
+  if (entry.field === "recurring_injuries") {
+    recurringRemoved.delete(entry.uid);
     entry.undoneAt = Date.now();
     return { ...entry };
   }
@@ -4052,6 +4065,35 @@ function liftBans(uid: number, batch: number | null = null): LoggedChange {
   return { ...logged };
 }
 
+/** `remove_recurring_injuries`: logged as a change of the fixture player's `recurring_injuries` to none. */
+function removeRecurringInjuries(uid: number): LoggedChange {
+  const player = players.find((p) => p.uid === uid);
+  if (!player) {
+    throw notFound("player", uid);
+  }
+  const injuries = recurringInjuriesOf(uid).length;
+  if (injuries === 0) {
+    throw failure("recurring.none", "the player has no recurring injury to remove");
+  }
+  recurringRemoved.add(uid);
+  const logged: LoggedChange = {
+    id: changes.length + 1,
+    at: Date.now(),
+    name: player.name,
+    entity: "player",
+    uid,
+    field: "recurring_injuries",
+    old: injuries,
+    new: 0,
+    undoneAt: null,
+    earlier: false,
+    undoable: true,
+    batch: null,
+  };
+  changes.push(logged);
+  return { ...logged };
+}
+
 // Squads and captains -----------------------------------------------------------------------------------------------
 
 /** The captains changed through the editor, by `club:team`. */
@@ -4975,6 +5017,12 @@ function changed(field: EditField, change: TemplateChange, old: number, age: num
   if ("addYears" in change) {
     return numberFromDate(plusYears(date, change.addYears));
   }
+  if ("yearsOld" in change) {
+    // To the year that makes him that old today, keeping the day.
+    const born = { ...date, year: GAME_DATE.year - change.yearsOld };
+    const later = numberFromDate({ ...born, year: GAME_DATE.year }) > numberFromDate(GAME_DATE);
+    return numberFromDate(later ? plusYears(born, -1) : born);
+  }
   // By whole years, keeping its day, until it is that many years after the game's date at least.
   const until = numberFromDate(plusYears(GAME_DATE, change.yearsAhead));
   while (numberFromDate(date) < until) {
@@ -5253,9 +5301,7 @@ function typicalAttributes(uid: number, position: string, ability: number): Typi
     ),
     positions: like.positionRatings,
     heightCm: like.heightCm,
-    roles: FIT_ROLES.filter(([, , line]) => FIT_POSITIONS[line].includes(position)).map(
-      ([key, phase, line, keyAttributes, otherAttributes]) => ({ key, phase, line, keyAttributes, otherAttributes }),
-    ),
+    roles: ROLES.filter(({ line }) => FIT_POSITIONS[line].includes(position)),
   };
 }
 
@@ -6359,7 +6405,9 @@ function matchesPlayerFilter(p: PlayerSummary, f: PlayerFilter): boolean {
     (f.traits === undefined || f.traits.length === 0 || f.traits.some((bit) => (d?.traits ?? []).includes(bit))) &&
     (f.women === undefined || isWoman(p.uid) === f.women) &&
     (f.madeByGame === undefined || madeByGame(p.uid) === f.madeByGame) &&
-    (f.attributes ?? []).every((bound) => holds(bound, d?.attributes[bound.key]?.value))
+    (f.attributes ?? []).every((bound) => holds(bound, d?.attributes[bound.key]?.value)) &&
+    ((f.stats?.length ?? 0) === 0 || inSeasonBounds(seasonFixtures(), p, f.stats ?? [])) &&
+    (f.scouts === undefined || inScoutsBound(p, f.scouts))
   );
 }
 
@@ -6383,6 +6431,12 @@ function bySearchRank(a: PlayerSummary, b: PlayerSummary): number {
  * listings, from his profile; null where there is none, and for the full name, a text the row has.
  */
 function playerColumnValue(p: PlayerSummary, id: string): number | null {
+  if (id.startsWith("season.")) {
+    return seasonValue(seasonFixtures(), p, id.slice("season.".length));
+  }
+  if (id.startsWith("scouts.")) {
+    return scoutsValue(p, id.slice("scouts.".length));
+  }
   const d = details(p);
   switch (id) {
     case "height":
@@ -6395,6 +6449,9 @@ function playerColumnValue(p: PlayerSummary, id: string): number | null {
       return d.contract ? Number(d.contract.loanListed) : null;
   }
   const [group, key = ""] = id.split(".");
+  if (group === "attribute" && !showsAttribute(realisticFixtures(), p.uid, key)) {
+    return null;
+  }
   const rating = group === "attribute" ? d.attributes[key]?.value : group === "position" ? d.positionRatings[key] : 0;
   return rating ? rating : null;
 }
@@ -6695,8 +6752,8 @@ function careerNow(): CareerInfo {
     };
     if (careerAsked === "new") {
       mockCareer.earlier = [
-        { key: "mock:1", name: "Lindenau", test: false, frozen: 12, development: 71, changes: 340 },
-        { key: "mock:1@a", name: "Lindenau test", test: true, frozen: 0, development: 5, changes: 12 },
+        { key: "mock:1", name: "Lindenau", test: false, frozen: 12, development: 71, changes: 340, automations: 2 },
+        { key: "mock:1@a", name: "Lindenau test", test: true, frozen: 0, development: 5, changes: 12, automations: 0 },
       ];
     } else if (careerAsked === "held") {
       mockCareer = { ...mockCareer, fileKnown: false, heldBack: true, frozen: 12, development: 71 };
@@ -6913,7 +6970,7 @@ const noLimits = recordsAsked.has("nolimits");
 /** Whether the league's rules were read (see `read_squad_limits`), and how long that takes. */
 let limitsRead = false;
 const RULES_MS = 1200;
-const limitsNow = () => (limitsRead ? (noLimits ? [] : squadLimits({ players, clubs, ratings, women })) : null);
+const limitsNow = () => (limitsRead ? (noLimits ? [] : squadLimits(scoutingFixtures())) : null);
 
 /** The ability a player gained in the last `months`, from his records; null without one that old. */
 function gainedIn(player: PlayerSummary, months: number): number | null {
@@ -6921,7 +6978,70 @@ function gainedIn(player: PlayerSummary, months: number): number | null {
   return before === undefined ? null : player.currentAbility - before.currentAbility;
 }
 
+/** What the scouting lists are worked out over: without those the scouts do not know, where the mode asks for that. */
+const scoutingFixtures = (): ScoutingFixtures => ({
+  players: shownPlayers(realisticFixtures()),
+  clubs,
+  ratings,
+  women,
+});
+
 const growthFixtures = (): GrowthFixtures => ({ players, clubs, ratings, women, detailsOf: details, gainedIn });
+
+const seasonFixtures = (): SeasonFixtures => ({
+  players,
+  clubs,
+  ratings,
+  women,
+  wageOf: (player) => details(player).contract?.wage ?? null,
+});
+
+const packageFixtures = (): PackageFixtures => ({
+  players,
+  staff,
+  clubs,
+  nationals,
+  competitions: ruledCompetitions,
+  humanClubs,
+  women,
+  changes,
+  fieldTable,
+  currentValues,
+  workOut,
+  checkTemplate,
+  write: (entity, change, batch) => {
+    const found = currentValues(entity, change.uid)[change.field];
+    if (found !== change.old) {
+      const params = { field: change.field, expected: change.old, found: found ?? 0 };
+      return failure("edit.conflict", `${change.field} is now ${found}, not ${change.old}`, params);
+    }
+    writeValue(entity, change.uid, change.field, change.new);
+    const id = changes.length + 1;
+    changes.push({ ...change, id, at: Date.now(), entity, undoneAt: null, earlier: false, undoable: true, batch });
+    return null;
+  },
+  heal: healPlayer,
+  keepPlaying,
+  setRules: setCompetitionRules,
+  nextBatch: () => nextMassId++,
+  failure,
+});
+
+const automationFixtures = (): AutomationFixtures => {
+  const [club] = humanClubs;
+  return {
+    ...packageFixtures(),
+    today: gameDate,
+    nextMatch: gameDate && club !== undefined ? nextMatch(club, 0)?.day ?? null : null,
+    teamSize: club === undefined ? 0 : fixtureTeam(club, 0).players.length,
+    frozen: careerNow().frozen,
+    // A boost is not logged, and the fixture day is none of a match.
+    forTeam: (steps, batch) =>
+      steps
+        .filter((step) => step !== "boost")
+        .reduce((sum, step) => sum + actOnPlayers(fixtureTeam(club, 0).players, step, batch).applied, 0),
+  };
+};
 
 const watchFixtures = (): WatchFixtures => ({
   players,
@@ -6933,11 +7053,42 @@ const watchFixtures = (): WatchFixtures => ({
   gainedIn,
 });
 
+/** The commands of the automations, which need the most of the fixtures. */
+const AUTOMATION_COMMAND = /automation/;
+
 /** How long every command takes, in milliseconds; `?slow=2000` previews what shows while something is read. */
 const COMMAND_MS = Math.max(0, Number(new URLSearchParams(window.location.search).get("slow")) || 150);
 
+const realisticFixtures = (): RealisticFixtures => ({
+  players,
+  ownClubs: humanClubs,
+  today: gameDate,
+  changes,
+  runs: changedRuns(GAME_DATE),
+  held: careerNow().frozen + careerNow().development,
+});
+
+giveReports(players, humanClubs, GAME_DATE);
+
+/** What `command` answers, as the career's realistic mode shows it. */
 export async function mockInvoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
   await new Promise((resolve) => setTimeout(resolve, COMMAND_MS));
+  const f = realisticFixtures();
+  const answer = realisticCommand(f, command, args) ?? (await mockCommand<T>(command, args));
+  return covered(f, answer) as T;
+}
+
+async function mockCommand<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+  const ofPackages = packageCommand(packageFixtures(), command, args);
+  if (ofPackages !== undefined) {
+    return ofPackages as T;
+  }
+  const ofAutomations = AUTOMATION_COMMAND.test(command)
+    ? automationCommand(automationFixtures(), command, args)
+    : undefined;
+  if (ofAutomations !== undefined) {
+    return ofAutomations as T;
+  }
   switch (command) {
     case "detect_game": {
       const noBridge: Failure = {
@@ -7010,6 +7161,9 @@ export async function mockInvoke<T>(command: string, args?: Record<string, unkno
         findsStaff: true,
         changesWindows: true,
         givesPermits: true,
+        readsSeasons: !recordsAsked.has("noseason"),
+        readsScouts,
+        realistic: rulesNow(),
         health: mockHealth(),
       };
       mockConnection = info;
@@ -7087,7 +7241,7 @@ export async function mockInvoke<T>(command: string, args?: Record<string, unkno
     case "continue_career":
     case "turn_on_career": {
       mockCareer = { ...careerNow(), earlier: [], heldBack: false };
-      const opened: CareerOpened = { career: mockCareer, refrozen: CAREER_REFROZEN };
+      const opened: CareerOpened = { career: mockCareer, realistic: rulesNow(), refrozen: CAREER_REFROZEN };
       return opened as T;
     }
     case "set_career": {
@@ -7166,6 +7320,8 @@ export async function mockInvoke<T>(command: string, args?: Record<string, unkno
         staff: staff.length,
         clubs: clubs.length,
         gameDate: failedChecks ? null : gameDate,
+        readsScouts,
+        realistic: rulesNow(),
         health: mockHealth(),
       };
       return reloaded as T;
@@ -7179,7 +7335,7 @@ export async function mockInvoke<T>(command: string, args?: Record<string, unkno
       const keys = sortKeys<PlayerOrder>(args);
       const orders: PlayerOrder[] = keys.length > 0 ? keys : [{ by: "currentAbility", ascending: false }];
       const words = fold(query).split(/\s+/).filter(Boolean);
-      const hits = players
+      const hits = covered(realisticFixtures(), players)
         .filter((p) => String(p.uid) === query.trim() || words.every((w) => fold(`${p.name} ${p.fullName ?? ""}`).includes(w)))
         .filter((p) => matchesPlayerFilter(p, filter))
         .sort(bySearchRank)
@@ -7425,13 +7581,16 @@ export async function mockInvoke<T>(command: string, args?: Record<string, unkno
       }
       return details(player) as T;
     }
+    case "tactic_roles":
+      return ROLES as T;
     case "role_fit": {
       const uid = Number(args?.uid);
       const player = players.find((p) => p.uid === uid);
       if (!player) {
         throw notFound("player", uid);
       }
-      return roleFit(details(player)) as T;
+      // Worked out from his attributes: of one the scouts do not know well there are none.
+      return (scoutingFixtures().players.includes(player) ? roleFit(details(player)) : []) as T;
     }
     case "player_progress": {
       const uid = Number(args?.uid);
@@ -7439,10 +7598,13 @@ export async function mockInvoke<T>(command: string, args?: Record<string, unkno
       if (!player) {
         throw notFound("player", uid);
       }
-      return playerProgress(player) as T;
+      return coveredProgress(realisticFixtures(), uid, playerProgress(player)) as T;
     }
     case "squad_progress":
-      return squadProgress((args?.uids as number[] | undefined) ?? [], args?.days as number | undefined) as T;
+      return squadProgress(
+        shownOf(realisticFixtures(), (args?.uids as number[] | undefined) ?? []),
+        args?.days as number | undefined,
+      ) as T;
     case "edit_fields":
       return fieldTable(args?.entity as EditEntity) as T;
     case "attribute_rules":
@@ -7607,8 +7769,12 @@ export async function mockInvoke<T>(command: string, args?: Record<string, unkno
     }
     case "list_nations":
       return nationList() as T;
-    case "read_values":
-      return currentValues(args?.entity as EditEntity, Number(args?.uid)) as T;
+    case "read_values": {
+      // Without the values the user has closed.
+      const entity = args?.entity as EditEntity;
+      const values = Object.entries(currentValues(entity, Number(args?.uid)));
+      return Object.fromEntries(values.filter(([key]) => !isShut(entity, key))) as T;
+    }
     case "apply_edits":
       return applyEdits(args?.entity as EditEntity, Number(args?.uid), (args?.edits ?? []) as FieldEdit[]) as T;
     case "recall_loan":
@@ -7784,6 +7950,8 @@ export async function mockInvoke<T>(command: string, args?: Record<string, unkno
       return healPlayer(Number(args?.uid)) as T;
     case "lift_bans":
       return liftBans(Number(args?.uid)) as T;
+    case "remove_recurring_injuries":
+      return removeRecurringInjuries(Number(args?.uid)) as T;
     case "stadium_name":
       return stadiumNameRoom(Number(args?.club)) as T;
     case "rename_stadium":
@@ -7834,16 +8002,16 @@ export async function mockInvoke<T>(command: string, args?: Record<string, unkno
     case "homegrown_rules":
       return [...HOMEGROWN_RULES] as T;
     case "scouting_overview":
-      return scoutingOverview({ players, clubs, ratings, women }, limitsNow()) as T;
+      return scoutingOverview(scoutingFixtures(), limitsNow()) as T;
     case "scouting_suggest":
-      return scoutingSuggest({ players, clubs, ratings, women }, (args?.request ?? {}) as ScoutRequest) as T;
+      return scoutingSuggest(scoutingFixtures(), (args?.request ?? {}) as ScoutRequest) as T;
     case "squad_plan":
     case "transfer_plan":
     case "place_plan": {
       if (noTactic) {
         throw failure("scouting.noTactic", "The game has no tactic for this team.");
       }
-      const f = { players, clubs, ratings, women };
+      const f = scoutingFixtures();
       const ours = (args?.request as PlanRequest | undefined)?.uids
         ?.map((uid) => players.find((p) => p.uid === uid))
         .find((p) => p?.clubUid === managedClub(f).uid);
@@ -7863,12 +8031,21 @@ export async function mockInvoke<T>(command: string, args?: Record<string, unkno
       await new Promise((resolve) => setTimeout(resolve, RULES_MS));
       limitsRead = true;
       return true as T;
+    case "player_season": {
+      const player = players.find((p) => p.uid === Number(args?.uid));
+      if (!player) {
+        throw notFound("player", Number(args?.uid));
+      }
+      return playerSeason(seasonFixtures(), player) as T;
+    }
+    case "performers":
+      return performers(seasonFixtures(), args?.request as PerformerRequest) as T;
     case "wonderkids":
       return wonderkids(growthFixtures(), (args?.request ?? {}) as WonderkidRequest) as T;
     case "prospects":
       return prospects(growthFixtures(), (args?.uids as number[] | undefined) ?? []) as T;
     case "youth_quality":
-      return youthQuality({ players, clubs, ratings, women }) as T;
+      return youthQuality(scoutingFixtures()) as T;
     case "player_future": {
       const player = players.find((p) => p.uid === Number(args?.uid));
       if (!player) {
@@ -7878,8 +8055,11 @@ export async function mockInvoke<T>(command: string, args?: Record<string, unkno
     }
     case "watch_lists":
       return watchLists(watchFixtures()) as T;
-    case "watch_news":
-      return watchNews(watchFixtures()) as T;
+    case "watch_news": {
+      const { revision } = watchNews(watchFixtures());
+      // Of the notices the realistic mode shows.
+      return { unread: covered(realisticFixtures(), watchLists(watchFixtures())).unread, revision } as T;
+    }
     case "watch_list": {
       const rows = watchedRows(watchFixtures(), Number(args?.list));
       if (rows === null) {
@@ -7899,11 +8079,11 @@ export async function mockInvoke<T>(command: string, args?: Record<string, unkno
       return view as T;
     }
     case "scouting_opportunities":
-      return scoutingOpportunities({ players, clubs, ratings, women }, (args?.request ?? {}) as OpportunityRequest) as T;
+      return scoutingOpportunities(scoutingFixtures(), (args?.request ?? {}) as OpportunityRequest) as T;
     case "scouting_similar":
-      return scoutingSimilar({ players, clubs, ratings, women }, (args?.request ?? {}) as SimilarRequest) as T;
+      return scoutingSimilar(scoutingFixtures(), (args?.request ?? {}) as SimilarRequest) as T;
     case "youth_intakes":
-      return youthIntakes({ players, clubs, ratings, women }, (args?.club as number | null) ?? null, cityOf) as T;
+      return youthIntakes(scoutingFixtures(), (args?.club as number | null) ?? null, cityOf) as T;
     case "birth_cities":
       return BIRTH_CITIES as T;
     case "save_scout_report": {

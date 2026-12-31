@@ -8,7 +8,7 @@
 // played under the same lists (a division and its groups) share their rules, and say so. Under a division's rules stand
 // the days its clubs may trade on (see TransferWindows.tsx).
 
-import { memo, useContext, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
+import { memo, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
 import { competitionRules, competitionSubstitutes, setCompetitionRules, setCompetitionSubstitutes } from "./editing";
 import { FilterBar } from "./FilterBar";
 import { describeError, formatNumber } from "./format";
@@ -22,7 +22,7 @@ import { isRecord, restored, useSnapshot } from "./restore";
 import { limitWord, MOST_RULE_VALUE, ruleEditable, ruleName } from "./squadRules";
 import { TransferWindows } from "./TransferWindows";
 import type { CompetitionRules, CompetitionRulesRead, HeldRule, RuleInput, RuleSeason, SquadRule, SubstitutesRead } from "./types";
-import { EditorContext } from "./useProfileEditing";
+import { useEditor } from "./useProfileEditing";
 
 /** The nation filter's value for the competitions of no nation: a continent's. */
 const INTERNATIONAL = "international";
@@ -336,7 +336,7 @@ function dayOfYear(month: number, day: number): string {
  */
 function CompetitionPanel(props: CompetitionPanelProps) {
   const { competition, version, substitutes, names, held, onSaved, onFailed, onClose } = props;
-  const { editable, readOnlyNote, onEdited } = useContext(EditorContext);
+  const { editable, readOnlyNote, onEdited } = useEditor("competitions");
   // What was typed, by season and place ("next:0"); null while the counts are only shown.
   const [draft, setDraft] = useState<Record<string, string> | null>(null);
   const [subsDraft, setSubsDraft] = useState<number | null>(null);

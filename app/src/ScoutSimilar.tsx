@@ -317,7 +317,7 @@ function ReferenceCard({ similar, onOpen }: { similar: Similar; onOpen: (player:
             <Ability value={player.currentAbility} />
           </dd>
         </div>
-        <div>
+        <div className="col-potential">
           <dt>{scoutingText.columns.pa}</dt>
           <dd>
             <Ability value={player.potentialAbility} />

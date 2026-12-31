@@ -1,47 +1,32 @@
 // The Medical group of a player's profile: his energy, match sharpness and morale, the box that freezes his energy and
-// sharpness, his current injuries, and the button that heals them; then his bans, and the button that lifts them.
+// sharpness, and his current injuries, his recurring ones and his bans, each with the button that takes them away.
 
-import { useContext, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { EditableValue } from "./EditControls";
-import { freezeFitness, frozenFitness, healPlayer, liftBans, wholePercent } from "./editing";
+import {
+  freezeFitness,
+  frozenFitness,
+  healPlayer,
+  liftBans,
+  removeRecurringInjuries,
+  wholePercent,
+} from "./editing";
 import { describeError, formatDate, formatDateRange, formatNumber, formatPercent } from "./format";
 import { InfoTip } from "./InfoTip";
 import { appText, fieldLabel, profileText } from "./labels";
 import { Fact } from "./ProfileParts";
-import type { Ban, Injury, PlayerDetails } from "./types";
-import { EditorContext, useEditSession } from "./useProfileEditing";
+import type { Injury, PlayerDetails } from "./types";
+import { useEditor, useEditSession } from "./useProfileEditing";
 
 /** A stored percentage (0–10000) as the profile shows it: "87%". The squad table of a club shows them the same way. */
 export const percentText = (stored: number) => formatPercent(wholePercent(stored));
 
 /**
  * Energy and match sharpness as whole percentages, morale out of 20, which are inputs while the player
- * is edited, and under them his injuries and his bans.
+ * is edited, and under them his injuries, his recurring injuries and his bans.
  */
 export function MedicalGroup({ details }: { details: PlayerDetails }) {
-  const injured = details.injuries.length > 0;
-  const banned = details.bans.length > 0;
-  const noInjuries = useRef<HTMLParagraphElement>(null);
-  const noBans = useRef<HTMLParagraphElement>(null);
-  const wasInjured = useRef(injured);
-  const wasBanned = useRef(banned);
-
-  // A heal takes the Heal button, which had focus, away with the list it healed: focus goes to the line that takes
-  // their place, so that someone using the keyboard stays in the group. Lifting bans does the same with Lift.
-  useEffect(() => {
-    if (wasInjured.current && !injured && document.activeElement === document.body) {
-      noInjuries.current?.focus();
-    }
-    wasInjured.current = injured;
-  }, [injured]);
-
-  useEffect(() => {
-    if (wasBanned.current && !banned && document.activeElement === document.body) {
-      noBans.current?.focus();
-    }
-    wasBanned.current = banned;
-  }, [banned]);
-
+  const uid = details.uid;
   return (
     <section className="profile-group">
       <h3>{profileText.medical}</h3>
@@ -60,20 +45,38 @@ export function MedicalGroup({ details }: { details: PlayerDetails }) {
         </Fact>
       </dl>
       <FitnessFreeze details={details} />
-      {injured ? (
-        <InjuryList uid={details.uid} injuries={details.injuries} />
-      ) : (
-        <p ref={noInjuries} tabIndex={-1} className="injuries-none">
-          {profileText.noInjuries}
-        </p>
+      <MedicalList
+        title={fieldLabel("player", "injuries")}
+        none={profileText.noInjuries}
+        items={details.injuries}
+        action={profileText.heal}
+        actionTitle={profileText.healTitle}
+        onAction={() => healPlayer(uid)}
+        entry={(injury) => ({ name: injury.name ?? profileText.unknownInjury, dates: injuryDates(injury) })}
+      />
+      {details.recurringInjuries && (
+        <MedicalList
+          title={fieldLabel("player", "recurring_injuries")}
+          none={profileText.noRecurringInjuries}
+          items={details.recurringInjuries}
+          action={profileText.removeRecurring}
+          actionTitle={profileText.removeRecurringTitle}
+          onAction={() => removeRecurringInjuries(uid)}
+          entry={(injury) => ({ name: injury.name ?? profileText.unknownInjury })}
+        />
       )}
-      {banned ? (
-        <BanList uid={details.uid} bans={details.bans} />
-      ) : (
-        <p ref={noBans} tabIndex={-1} className="injuries-none">
-          {profileText.noBans}
-        </p>
-      )}
+      <MedicalList
+        title={fieldLabel("player", "bans")}
+        none={profileText.noBans}
+        items={details.bans}
+        action={profileText.liftBans}
+        actionTitle={profileText.liftBansTitle}
+        onAction={() => liftBans(uid)}
+        entry={(ban) => ({
+          name: profileText.banMatches(ban.matches),
+          dates: ban.started && profileText.banStarted(formatDate(ban.started)),
+        })}
+      />
     </section>
   );
 }
@@ -84,7 +87,7 @@ export function MedicalGroup({ details }: { details: PlayerDetails }) {
  */
 function FitnessFreeze({ details }: { details: PlayerDetails }) {
   const uid = details.uid;
-  const { editable, readOnlyNote, onEdited } = useContext(EditorContext);
+  const { editable, readOnlyNote, onEdited } = useEditor("fitness");
   const editing = useEditSession() !== null;
   // Whether they are frozen; null until the app has said.
   const [frozen, setFrozen] = useState<boolean | null>(null);
@@ -140,80 +143,6 @@ function FitnessFreeze({ details }: { details: PlayerDetails }) {
   );
 }
 
-/**
- * The bans a player has, each with how many matches he still misses and when it began, and the Lift button for all of
- * them. Like healing, lifting asks no question: it is logged like any change, and undone from the Changes view.
- */
-function BanList({ uid, bans }: { uid: number; bans: Ban[] }) {
-  const { editable, readOnlyNote, onEdited } = useContext(EditorContext);
-  const [lifting, setLifting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const alive = useRef(true);
-
-  useEffect(() => {
-    alive.current = true;
-    return () => {
-      alive.current = false;
-    };
-  }, []);
-
-  // After lifting the button stays busy until the profile has read the game again, which gives a new list.
-  useEffect(() => {
-    setLifting(false);
-  }, [bans]);
-
-  const lift = async () => {
-    // While lifting is under way the button is only dimmed (aria-disabled), not disabled: a disabled button loses focus.
-    if (lifting) {
-      return;
-    }
-    setLifting(true);
-    setError(null);
-    try {
-      await liftBans(uid);
-      // The game has changed: the lists, the profile and the change log read it again.
-      onEdited();
-    } catch (e) {
-      if (alive.current) {
-        setError(describeError(e));
-        setLifting(false);
-      }
-    }
-  };
-
-  return (
-    <div className="injuries">
-      <div className="injuries-head">
-        <h4>{fieldLabel("player", "bans")}</h4>
-        <button
-          type="button"
-          className="heal-toggle"
-          disabled={!editable}
-          aria-disabled={lifting || undefined}
-          aria-busy={lifting || undefined}
-          data-tip={editable ? profileText.liftBansTitle : readOnlyNote}
-          onClick={() => void lift()}
-        >
-          {profileText.liftBans}
-        </button>
-      </div>
-      {error !== null && (
-        <p className="heal-error" role="alert">
-          {error}
-        </p>
-      )}
-      <ul className="injury-list">
-        {bans.map((ban, index) => (
-          <li key={index}>
-            <span className="injury-name">{profileText.banMatches(ban.matches)}</span>
-            {ban.started && <span className="injury-dates">{profileText.banStarted(formatDate(ban.started))}</span>}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
 /** When an injury began and when he is expected back, as one line; nothing for an injury the game gave no dates for. */
 function injuryDates({ started, backSoonest, backLatest }: Injury): string {
   return [
@@ -224,14 +153,51 @@ function injuryDates({ started, backSoonest, backLatest }: Injury): string {
     .join(" · ");
 }
 
+interface MedicalListProps<T> {
+  title: string;
+  /** What he has, a new list each time the profile has read the game. */
+  items: T[];
+  /** The button that takes all of it away. */
+  action: string;
+  actionTitle: string;
+  onAction: () => Promise<unknown>;
+  /** What the list says of an item, and under it the dates it has. */
+  entry: (item: T) => { name: string; dates?: string | null };
+}
+
+/** What a player has of one kind, his injuries or his bans, or the line `none` that says he has nothing of it. */
+function MedicalList<T>({ none, ...list }: MedicalListProps<T> & { none: string }) {
+  const has = list.items.length > 0;
+  const noneLine = useRef<HTMLParagraphElement>(null);
+  const had = useRef(has);
+
+  // The button, which had focus, goes away with the list it emptied: focus goes to the line that takes their place, so
+  // that someone using the keyboard stays in the group.
+  useEffect(() => {
+    if (had.current && !has && document.activeElement === document.body) {
+      noneLine.current?.focus();
+    }
+    had.current = has;
+  }, [has]);
+
+  if (has) {
+    return <FilledList {...list} />;
+  }
+  return (
+    <p ref={noneLine} tabIndex={-1} className="injuries-none">
+      {none}
+    </p>
+  );
+}
+
 /**
- * The injuries a player has, each with its name and dates, and the Heal button for all of them. Healing asks no
- * question: it is logged like any change, and undone from the Changes view. Only there while he has an injury, so the
- * state of a heal goes with the list that was healed.
+ * The entries of a list and its button. The button asks no question: what it does is logged like any change, and undone
+ * from the Changes view. Only there while the player has an entry, so the state of the button goes with the list it
+ * emptied.
  */
-function InjuryList({ uid, injuries }: { uid: number; injuries: Injury[] }) {
-  const { editable, readOnlyNote, onEdited } = useContext(EditorContext);
-  const [healing, setHealing] = useState(false);
+function FilledList<T>({ title, items, action, actionTitle, onAction, entry }: MedicalListProps<T>) {
+  const { editable, readOnlyNote, onEdited } = useEditor("fitness");
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const alive = useRef(true);
 
@@ -242,27 +208,27 @@ function InjuryList({ uid, injuries }: { uid: number; injuries: Injury[] }) {
     };
   }, []);
 
-  // After a heal the button stays busy until the profile has read the game again, which gives a new list: pressed in
-  // between, it would only heal what is healed already.
+  // The button stays busy until the profile has read the game again, which gives a new list: pressed in between, it
+  // would only take away what is gone already.
   useEffect(() => {
-    setHealing(false);
-  }, [injuries]);
+    setBusy(false);
+  }, [items]);
 
-  const heal = async () => {
-    // While a heal is under way the button is only dimmed (aria-disabled), not disabled: a disabled button loses focus.
-    if (healing) {
+  const act = async () => {
+    // While it is under way the button is only dimmed (aria-disabled), not disabled: a disabled button loses focus.
+    if (busy) {
       return;
     }
-    setHealing(true);
+    setBusy(true);
     setError(null);
     try {
-      await healPlayer(uid);
+      await onAction();
       // The game has changed: the lists, the profile and the change log read it again.
       onEdited();
     } catch (e) {
       if (alive.current) {
         setError(describeError(e));
-        setHealing(false);
+        setBusy(false);
       }
     }
   };
@@ -270,17 +236,17 @@ function InjuryList({ uid, injuries }: { uid: number; injuries: Injury[] }) {
   return (
     <div className="injuries">
       <div className="injuries-head">
-        <h4>{fieldLabel("player", "injuries")}</h4>
+        <h4>{title}</h4>
         <button
           type="button"
           className="heal-toggle"
           disabled={!editable}
-          aria-disabled={healing || undefined}
-          aria-busy={healing || undefined}
-          data-tip={editable ? profileText.healTitle : readOnlyNote}
-          onClick={() => void heal()}
+          aria-disabled={busy || undefined}
+          aria-busy={busy || undefined}
+          data-tip={editable ? actionTitle : readOnlyNote}
+          onClick={() => void act()}
         >
-          {profileText.heal}
+          {action}
         </button>
       </div>
       {error !== null && (
@@ -289,11 +255,11 @@ function InjuryList({ uid, injuries }: { uid: number; injuries: Injury[] }) {
         </p>
       )}
       <ul className="injury-list">
-        {injuries.map((injury, index) => {
-          const dates = injuryDates(injury);
+        {items.map((item, index) => {
+          const { name, dates } = entry(item);
           return (
             <li key={index}>
-              <span className="injury-name">{injury.name ?? profileText.unknownInjury}</span>
+              <span className="injury-name">{name}</span>
               {dates && <span className="injury-dates">{dates}</span>}
             </li>
           );

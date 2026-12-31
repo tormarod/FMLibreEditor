@@ -77,7 +77,12 @@ export function CareerNotice({ career, version, onOpened }: CareerNoticeProps) {
                 type="button"
                 disabled={running}
                 data-tip={
-                  text.brings(earlierCareer.frozen, earlierCareer.development, earlierCareer.changes) || undefined
+                  text.brings(
+                    earlierCareer.frozen,
+                    earlierCareer.development,
+                    earlierCareer.changes,
+                    earlierCareer.automations,
+                  ) || undefined
                 }
                 onClick={() => void open("continue_career", { from: earlierCareer.key })}
               >

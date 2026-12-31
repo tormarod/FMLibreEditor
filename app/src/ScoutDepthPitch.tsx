@@ -2,8 +2,8 @@
 // play there. A line picked on the pitch shows in full beside it, with a way to ask for advice there.
 
 import { type CSSProperties, useState } from "react";
-import { formatNumber } from "./format";
 import { positionLabel, scoutingText as text } from "./labels";
+import { abilityText } from "./realistic";
 import { depthLineName, familiarity, PlayerName, StatusDot } from "./ScoutParts";
 import type { DepthLine, PlayerSummary, SquadReport } from "./types";
 
@@ -83,7 +83,7 @@ export function ScoutDepthPitch({
                   l.players.slice(0, NAMED).map((d) => (
                     <span key={d.player.uid} className="scout-spot-player">
                       <span className="scout-spot-player-name">{d.player.name}</span>
-                      <span className="scout-spot-ability">{d.player.currentAbility}</span>
+                      <span className="scout-spot-ability">{abilityText(d.player.currentAbility)}</span>
                     </span>
                   ))
                 )}
@@ -142,7 +142,7 @@ function LineDetail({
               <PlayerName player={d.player} onOpen={onOpen} />
               <span className="num muted">{d.player.age ?? text.none}</span>
               <span className="num scout-detail-ability" title={text.depth.ability}>
-                {d.player.currentAbility}
+                {abilityText(d.player.currentAbility)}
               </span>
               <span className="muted scout-detail-rating">
                 {familiarity(d.rating)}
@@ -170,7 +170,7 @@ function LineDetail({
               >
                 {d.player.name}
               </button>{" "}
-              <span className="muted">{formatNumber(d.player.currentAbility)}</span>
+              <span className="muted">{abilityText(d.player.currentAbility)}</span>
             </span>
           ))}
         </p>

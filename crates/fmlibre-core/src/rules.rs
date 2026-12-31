@@ -146,6 +146,22 @@ pub struct SquadRule {
 }
 
 impl SquadRule {
+    /// What names the kind of rule: the game's own name for it, or its number where the game's table has none.
+    pub fn key(&self) -> String {
+        self.name.clone().unwrap_or_else(|| format!("kind{}", self.kind))
+    }
+
+    /// Whether the rule limits how many foreign players a side has, whoever counts as one there and wherever it counts
+    /// them. Not one on what they earn, nor one on the size of a squad without them.
+    pub fn limits_foreigners(&self) -> bool {
+        self.at_most()
+            && self.name.as_deref().is_some_and(|name| {
+                let foreign = name.contains("foreign") || name.starts_with("non_eec_") || name.starts_with("non_eu_");
+                let slots = name.contains("international_players");
+                (foreign || slots) && !name.contains("wage") && !name.starts_with("squad_size")
+            })
+    }
+
     /// Whether the value is at most what the rule allows, rather than at least.
     pub fn at_most(&self) -> bool {
         self.compare < 0
@@ -1204,7 +1220,7 @@ impl Session {
 impl Session {
     /// The day of the year (month, day) the seasons of the nation the club at `club` is from turn on, as its rules say
     /// (`season_update_day`: England's 25 June, Spain's 10 July); `None` where the layout or the records do not tell.
-    pub(crate) fn season_turn_of_club(&self, club: u64) -> Option<(u8, u8)> {
+    pub fn season_turn_of_club(&self, club: u64) -> Option<(u8, u8)> {
         let layout = self.layout.rules.as_ref()?;
         let national = self.layout.national.as_ref()?;
         let nation = self.process.read_u64(club + self.layout.club.nation?).ok().filter(|&n| is_user_pointer(n))?;
@@ -1584,6 +1600,36 @@ mod tests {
         let other = RuleChange { edits: vec![RuleEdit { kind: 9, ..edit }], patches: Vec::new(), guards: Vec::new() };
         other.note(&mut found, false);
         assert_eq!(read(&found, 0).0, 14);
+    }
+
+    #[test]
+    fn a_limit_on_foreign_players_is_told_by_the_games_name_for_it() {
+        let limits = |name: &str| SquadRule::test(21, name, 14).limits_foreigners();
+        for name in [
+            "all_foreign_players_in_squad",
+            "all_foreign_players_in_match_squad",
+            "all_foreign_players_except_asian_in_11",
+            "all_foreign_gks_in_squad",
+            "foreign_over_24_players_in_squad",
+            "foreign_players_registered_per_season",
+            "international_players_in_squad",
+            "non_eec_players_except_u23_in_squad",
+        ] {
+            assert!(limits(name), "{name}");
+        }
+        for name in [
+            "max_squad_size",
+            "goalkeepers_in_squad",
+            "under_23_national_players_in_squad",
+            "yearly_wage_foreign_players",
+            "squad_size_excluding_u21_foreign_players",
+        ] {
+            assert!(!limits(name), "{name}");
+        }
+        // At least so many is no limit, and neither is a kind the game's table does not name.
+        let rule = SquadRule::test(21, "all_foreign_players_in_squad", 2);
+        assert!(!SquadRule { compare: 1, ..rule.clone() }.limits_foreigners());
+        assert!(!SquadRule { name: None, ..rule }.limits_foreigners());
     }
 
     #[test]

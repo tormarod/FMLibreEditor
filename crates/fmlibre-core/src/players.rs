@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use fmlibre_mem::{Module, Process, is_user_pointer};
 use serde::{Serialize, Serializer};
@@ -9,7 +10,9 @@ use crate::details::{ATTRIBUTE_GROUPS, Attribute, POSITIONS};
 use crate::filter::attribute_keys;
 use crate::index::{Listed, SearchIndex};
 use crate::profile::{Layout, PlayerLayout};
+use crate::scout_reports::ScoutsView;
 use crate::scouting::{NOT_FOR_SALE, known_value};
+use crate::season_stats::SeasonLine;
 use crate::text::{Memo, display_name, is_name_like, read_fm_string, read_name_entry};
 use crate::youth_intake::MADE_BY_GAME;
 
@@ -86,6 +89,14 @@ pub struct PlayerSummary {
     pub trained_nations: Vec<String>,
     #[serde(skip)]
     pub trained_clubs: Vec<String>,
+    /// His league matches this season (see `Session::season_stats`), read for the list's columns and filters only when
+    /// one asks for them; none until then, and never sent to the window.
+    #[serde(skip)]
+    pub season: Option<Arc<SeasonLine>>,
+    /// What the user's scouts make of him (see `Session::scout_reports`): none of one they have not reported on, or
+    /// where their reports are not read.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scouted: Option<ScoutsView>,
     /// Address of the player object in the game process.
     #[serde(skip)]
     pub address: u64,
@@ -275,6 +286,8 @@ pub fn read_players(
             banned: false,
             trained_nations: Vec::new(),
             trained_clubs: Vec::new(),
+            season: None,
+            scouted: None,
             address: object,
             shift,
         });
@@ -411,6 +424,8 @@ impl PlayerSummary {
             banned: false,
             trained_nations: Vec::new(),
             trained_clubs: Vec::new(),
+            season: None,
+            scouted: None,
             address: 0,
             shift: 0,
         }

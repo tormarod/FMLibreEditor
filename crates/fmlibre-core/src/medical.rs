@@ -9,6 +9,10 @@
 //! The same record lists his other absences: his bans, and others such as a call-up (see
 //! [`BanLayout`]). A ban the game is done with leaves that list. Lifting his bans takes them out
 //! of it the same way, and keeps the other absences.
+//!
+//! The injuries that keep coming back to him are no list: the player's own object has three places
+//! for them, which the game never empties by itself. Removing them leaves each place as the game
+//! has it for a player without one (docs/recon/fm27-injuries.md).
 
 use fmlibre_mem::is_user_pointer;
 use serde::Serialize;
@@ -25,6 +29,15 @@ const MOST_INJURIES: u64 = 16;
 
 /// What marks an entry of the list of absences as a ban.
 const BAN: u16 = 0xFFFF;
+
+/// How many injuries that keep coming back the game holds for a player, each in a place of 4 bytes.
+pub(crate) const RECURRING_PLACES: usize = 3;
+
+/// What a place without one holds: no kind of injury, and neither side of the body.
+const NO_RECURRING: [u8; 4] = [0xFF, 0xFF, 0x00, 0xC0];
+
+/// More kinds of injury than the game has, which is 136.
+const MOST_KINDS: u16 = 1_000;
 
 /// One current injury, as the profile shows it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -78,6 +91,33 @@ pub struct LiftPlan {
 pub struct Lifted {
     pub player: u32,
     pub bans: usize,
+    patches: Vec<Patch>,
+}
+
+/// An injury that keeps coming back to a player, as the profile shows it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecurringInjury {
+    /// The game's name for it, in the game's language, e.g. "calf strain".
+    pub name: Option<String>,
+    /// How many times he has had it.
+    pub times: u8,
+}
+
+/// Removing worked out: the write that empties the player's places for injuries that keep coming back.
+#[derive(Debug, Clone)]
+pub struct RecurringPlan {
+    pub player: u32,
+    /// How many recurring injuries are removed.
+    pub injuries: usize,
+    patches: Vec<Patch>,
+}
+
+/// Removing that was written: what undoing it takes.
+#[derive(Debug, Clone)]
+pub struct RecurringRemoved {
+    pub player: u32,
+    pub injuries: usize,
     patches: Vec<Patch>,
 }
 
@@ -187,6 +227,55 @@ impl Session {
         self.undo_patches(&done.patches)
     }
 
+    /// The injuries that keep coming back to `player`, read now; `None` where the layout does not place them.
+    pub fn recurring_injuries(&self, player: &PlayerSummary) -> Result<Option<Vec<RecurringInjury>>, MoveError> {
+        let Some((_, places)) = self.recurring_places(player)? else {
+            return Ok(None);
+        };
+        let held = recurring_in(&places).ok_or(MoveError::NotListed)?;
+        // A place names the kind by its row in the game's table of them.
+        let kinds = if held.is_empty() { Vec::new() } else { self.table("INJURY").unwrap_or_default() };
+        let read = |(row, times): (u16, u8)| {
+            let name = kinds.get(usize::from(row)).and_then(|&kind| self.kind_name(kind));
+            RecurringInjury { name, times }
+        };
+        Ok(Some(held.into_iter().map(read).collect()))
+    }
+
+    /// Works out removing every injury that keeps coming back to `player`. Nothing is written.
+    pub fn plan_remove_recurring(&self, player: &PlayerSummary) -> Result<RecurringPlan, MoveError> {
+        let (at, places) = self.recurring_places(player)?.ok_or(MoveError::NoRecurringInjury)?;
+        let injuries = recurring_in(&places).ok_or(MoveError::NotListed)?.len();
+        if injuries == 0 {
+            return Err(MoveError::NoRecurringInjury);
+        }
+        let mut patches = Patches::default();
+        patches.push(at, places, NO_RECURRING.repeat(RECURRING_PLACES));
+        Ok(RecurringPlan { player: player.uid, injuries, patches: patches.0 })
+    }
+
+    /// Writes planned removing, only over what the plan found.
+    pub fn apply_remove_recurring(&self, plan: &RecurringPlan) -> Result<RecurringRemoved, MoveError> {
+        self.apply_patches(&plan.patches)?;
+        Ok(RecurringRemoved { player: plan.player, injuries: plan.injuries, patches: plan.patches.clone() })
+    }
+
+    /// Puts the recurring injuries back, provided the game has not given him another since.
+    pub fn undo_remove_recurring(&self, done: &RecurringRemoved) -> Result<(), MoveError> {
+        self.undo_patches(&done.patches)
+    }
+
+    /// The places of `player` for injuries that keep coming back: where they are, and what they hold. `None` where the
+    /// layout does not place them.
+    fn recurring_places(&self, player: &PlayerSummary) -> Result<Option<(u64, Vec<u8>)>, MoveError> {
+        self.check_player(player)?;
+        let Some(offset) = self.layout.player.recurring_injuries else {
+            return Ok(None);
+        };
+        let at = player.address + self.layout.player.at(offset, player.shift);
+        Ok(Some((at, self.process.read_bytes(at, 4 * RECURRING_PLACES)?)))
+    }
+
     /// The list of current injuries of `player`, or `None` for a player never injured.
     fn injury_list(&self, player: &PlayerSummary) -> Result<Option<InjuryList>, MoveError> {
         let Some(record) = self.injury_record(player)? else {
@@ -205,12 +294,18 @@ impl Session {
 
     /// The injury record of `player`, or `None` for a player who has none.
     fn injury_record(&self, player: &PlayerSummary) -> Result<Option<u64>, MoveError> {
+        self.check_player(player)?;
+        let record = self.process.read_u64(player.address + self.layout.player.injuries)?;
+        Ok(is_user_pointer(record).then_some(record))
+    }
+
+    /// Whether `player` is still where he was read.
+    fn check_player(&self, player: &PlayerSummary) -> Result<(), MoveError> {
         let p = &self.layout.player;
         if self.process.read_u32(player.address + p.at(p.uid, player.shift))? != player.uid {
             return Err(MoveError::Moved { uid: player.uid });
         }
-        let record = self.process.read_u64(player.address + p.injuries)?;
-        Ok(is_user_pointer(record).then_some(record))
+        Ok(())
     }
 
     /// The list whose header is at `header` in an injury record.
@@ -247,20 +342,102 @@ impl Session {
         let bytes = self.process.read_bytes(record, i.end() as usize)?;
         let u16_at = |offset: u64| u16::from_le_bytes([bytes[offset as usize], bytes[offset as usize + 1]]);
         let kind = u64::from_le_bytes(bytes[i.kind as usize..i.kind as usize + 8].try_into().expect("8 bytes"));
-        let name = is_user_pointer(kind)
-            .then(|| self.process.read_u64(kind + i.kind_name).ok())
-            .flatten()
-            .and_then(|text| read_fm_string(&self.process, text));
+        let name = self.kind_name(kind);
         let started = FmDate::from_raw(u16_at(i.started), u16_at(i.started + 2));
         let after = |days: u16| started.map(|date| date.plus_days(i64::from(days)));
         Ok(Injury { name, started, back_soonest: after(u16_at(i.shortest)), back_latest: after(u16_at(i.longest)) })
+    }
+
+    /// The game's name for the kind of injury at `kind`.
+    fn kind_name(&self, kind: u64) -> Option<String> {
+        if !is_user_pointer(kind) {
+            return None;
+        }
+        read_fm_string(&self.process, self.process.read_u64(kind + self.layout.injury.kind_name).ok()?)
+    }
+}
+
+/// The kind, by its row, and the times of each injury that `places` hold; `None` for bytes the game does not leave
+/// there.
+fn recurring_in(places: &[u8]) -> Option<Vec<(u16, u8)>> {
+    let held = places.as_chunks::<4>().0.iter().filter(|&&place| place != NO_RECURRING);
+    held.map(|&[low, high, times, _]| {
+        let row = u16::from_le_bytes([low, high]);
+        (row < MOST_KINDS && times > 0).then_some((row, times))
+    })
+    .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Places as the game leaves them: Peter Pokorný's one, a player without any, and what is no such place.
+    #[test]
+    fn a_place_holds_a_kind_and_how_often() {
+        let none = NO_RECURRING;
+        let places = |held: [[u8; 4]; 3]| recurring_in(held.as_flattened());
+        assert_eq!(places([none; 3]), Some(vec![]));
+        assert_eq!(places([[0x47, 0x00, 0x02, 0x4E], none, none]), Some(vec![(0x47, 2)]));
+        assert_eq!(places([[0, 0, 1, 0xC0], [0x87, 0, 14, 0x9E], none]), Some(vec![(0, 1), (0x87, 14)]));
+        // Zeroes, a kind there cannot be, one he never had, and none with a count.
+        for wrong in [[0; 4], [0xE8, 0x03, 1, 0xC0], [0x47, 0, 0, 0x4E], [0xFF, 0xFF, 1, 0xC0]] {
+            assert_eq!(places([none, wrong, none]), None);
+        }
+    }
+
+    /// Recurring injuries read, removed and put back in memory of the test's own (see `Session::over`): Windows only.
+    #[cfg(windows)]
+    #[test]
+    fn recurring_injuries_are_removed_and_put_back() {
+        use crate::session::Blocks;
+        use fmlibre_mem::Process;
+
+        let memory = Blocks::new(4);
+        let process = Process::open_read_write(std::process::id()).expect("the test opens its own process");
+        let session = Session::over(process, crate::layout_for(27).expect("FM27 layout")).unlocked();
+        let p = &session.layout.player;
+        // A player-coach, whose person block is further on: his places are where any player's are.
+        let mut player = PlayerSummary::test(29_165_656, "A");
+        (player.address, player.shift) = (memory.at(0), 0xF8);
+        session.put(player.address + p.at(p.uid, player.shift), &player.uid.to_le_bytes());
+        let at = player.address + p.recurring_injuries.expect("placed");
+        let held = [[1, 0, 2, 0x4E], [2, 0, 1, 0xC0], NO_RECURRING].concat();
+        session.put(at, &held);
+        // The table of the kinds, whose third the game has no name for.
+        let (kinds, name) = ([memory.at(1), memory.at(1) + 0x78, memory.at(1) + 0xF0], memory.at(2));
+        session.put(name, b"\x0B\x00\x00\x00calf strain\0");
+        session.put_pointer(kinds[1] + session.layout.injury.kind_name, name);
+        session.lay_out_table("INJURY", memory.at(3), &kinds);
+
+        let injury = |name: Option<&str>, times| RecurringInjury { name: name.map(str::to_owned), times };
+        let both = Some(vec![injury(Some("calf strain"), 2), injury(None, 1)]);
+        assert_eq!(session.recurring_injuries(&player).expect("read"), both);
+        let done = session.apply_remove_recurring(&session.plan_remove_recurring(&player).expect("two")).expect("room");
+        assert_eq!((done.player, done.injuries), (player.uid, 2));
+        assert_eq!(session.recurring_injuries(&player).expect("read"), Some(vec![]));
+        assert!(matches!(session.plan_remove_recurring(&player), Err(MoveError::NoRecurringInjury)));
+        // The game gives him another before the undo: it stays. Then they come back as they were.
+        session.put(at, &[0, 0, 1, 0xC0]);
+        assert!(matches!(session.undo_remove_recurring(&done), Err(MoveError::Changed { .. })));
+        session.put(at, &NO_RECURRING);
+        session.undo_remove_recurring(&done).expect("still empty");
+        assert_eq!(session.process.read_bytes(at, 12).expect("the test's own"), held);
+        assert_eq!(session.recurring_injuries(&player).expect("read"), both);
+
+        // Bytes the game does not leave there are neither shown nor written over, and another player is not him.
+        session.put(at + 4, &[0; 4]);
+        assert!(matches!(session.recurring_injuries(&player), Err(MoveError::NotListed)));
+        assert!(matches!(session.plan_remove_recurring(&player), Err(MoveError::NotListed)));
+        let other = PlayerSummary { uid: 1, ..player };
+        assert!(matches!(session.recurring_injuries(&other), Err(MoveError::Moved { uid: 1 })));
     }
 }
 
 /// Healing and lifting in memory of the test's own, laid out as the game lays it out (see `Session::over`): Windows
 /// only.
 #[cfg(all(test, windows))]
-mod tests {
+mod memory_tests {
     use super::*;
     use crate::session::Blocks;
     use fmlibre_mem::Process;

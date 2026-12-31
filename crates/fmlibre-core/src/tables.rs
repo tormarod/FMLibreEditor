@@ -115,6 +115,26 @@ fn run_of(records: impl Iterator<Item = u64>) -> usize {
     run
 }
 
+#[cfg(all(test, windows))]
+impl Session {
+    /// Lays out the table of a kind of record as the game does, in [`crate::session::Blocks::SIZE`] bytes of the
+    /// test's own at `at`: `records` by their rows.
+    pub(crate) fn lay_out_table(&self, record: &'static str, at: u64, records: &[u64]) {
+        let list_at = self.layout.database.as_ref().expect("the tables are placed").table_records;
+        // The static that points at the table, the table, its list and what the list holds.
+        let (table, vtable) = (at + 0x10, 0x7ffe_abd4_7778_u64);
+        let (list, begin) = (table + list_at + 8, table + list_at + 0x20);
+        let end = begin + 8 * records.len() as u64;
+        for (place, word) in [(at, table), (table, vtable), (table + list_at, list), (list, begin), (list + 8, end)] {
+            self.put_pointer(place, word);
+        }
+        for (row, &pointer) in (0u64..).zip(records) {
+            self.put_pointer(begin + 8 * row, pointer);
+        }
+        self.tables_found.lock().expect("a mutex of the test's own").insert(record, TablePlace { at, vtable });
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

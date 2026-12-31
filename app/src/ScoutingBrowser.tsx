@@ -1,6 +1,6 @@
 // The Scouting tab: an assistant scout. Its sections stand in four groups: transfers (a signing planned before it is
-// made, advice for a position and roles, the market's opportunities, players like a given one, and the moves agreed for
-// a later day), the squad (the best eleven for the tactic, how deep it is line by line, the players it would let go),
+// made, advice for a position and roles, the market's opportunities, players like a given one, those who play well for
+// what they cost, and the moves agreed for a later day), the squad (the best eleven for the tactic, how deep it is line by line, the players it would let go),
 // youth (wonderkids, the club's youth intakes, who can be edited there, and where the best youngsters come from) and the
 // user's watch lists. Any player it finds can be compared with the club's best player at his position, or written up in
 // a scout report.
@@ -24,6 +24,7 @@ import { describeError, formatMoney, formatNumber, formatWage } from "./format";
 import { appText, competitionsText, scoutingText as text, wagePerPeriodShort } from "./labels";
 import { ClubLogo, PICTURE_SIZE, WithPicture } from "./Picture";
 import { PlayerDialog } from "./PlayerProfile";
+import { foretells, useRealistic } from "./realistic";
 import { isRecord, restored, useSnapshot } from "./restore";
 import { AGREED_FILTERS, AGREED_VIEWS, type AgreedBrief, DEFAULT_AGREED_BRIEF, ScoutAgreed } from "./ScoutAgreed";
 import { ScoutCompare } from "./ScoutCompare";
@@ -36,6 +37,12 @@ import {
   ScoutOpportunities,
 } from "./ScoutOpportunities";
 import type { CompareAsk, ReportAsk } from "./ScoutParts";
+import {
+  DEFAULT_PERFORMER_BRIEF,
+  PERFORMER_ORDERS,
+  type PerformerBrief,
+  ScoutPerformers,
+} from "./ScoutPerformers";
 import { foreignLimit, type PlanAsk, type PlannerBrief, ScoutPlanner } from "./ScoutPlanner";
 import { QUALITY_VIEWS, type QualityView, ScoutQuality } from "./ScoutQuality";
 import {
@@ -56,6 +63,7 @@ import {
   type WonderkidBrief,
 } from "./ScoutWonderkids";
 import { ScoutYouth } from "./ScoutYouth";
+import { STAT_GROUPS } from "./seasonStats";
 import { useShownVersion } from "./shownVersion";
 import type { FmDate, LimitCount, PlayerSummary, ScoutingOverview } from "./types";
 import { EditorContext } from "./useProfileEditing";
@@ -66,6 +74,7 @@ type ScoutTab =
   | "recommend"
   | "opportunities"
   | "similar"
+  | "performers"
   | "agreed"
   | "tactic"
   | "depth"
@@ -79,7 +88,7 @@ type ScoutGroup = "transfers" | "squad" | "youth" | "watch";
 
 /** The groups, each with its sections: the first is the one it opens on. */
 const GROUPS: Record<ScoutGroup, readonly ScoutTab[]> = {
-  transfers: ["planner", "recommend", "opportunities", "similar", "agreed"],
+  transfers: ["planner", "recommend", "opportunities", "performers", "similar", "agreed"],
   squad: ["tactic", "depth", "departures"],
   youth: ["wonderkids", "youth", "quality"],
   watch: ["watch"],
@@ -113,6 +122,7 @@ const Planner = kept(ScoutPlanner);
 const Recommendations = kept(ScoutRecommendations);
 const Opportunities = kept(ScoutOpportunities);
 const Similar = kept(ScoutSimilar);
+const BestBuys = kept(ScoutPerformers);
 const Agreed = kept(ScoutAgreed);
 const Kids = kept(ScoutWonderkids);
 const Youth = kept(ScoutYouth);
@@ -136,6 +146,7 @@ interface Saved {
   departures: DepartureFilter;
   opportunities: OpportunityBrief;
   similar: SimilarBrief;
+  performers: PerformerBrief;
   agreed: AgreedBrief;
   depthView: DepthView;
   planner: PlannerBrief;
@@ -152,6 +163,7 @@ function readSaved(value: unknown): Saved {
   const similar = isRecord(saved.similar) ? saved.similar : {};
   const agreed = isRecord(saved.agreed) ? saved.agreed : {};
   const planner = isRecord(saved.planner) ? saved.planner : {};
+  const performers = isRecord(saved.performers) ? saved.performers : {};
   return {
     tab: TABS.find((tab) => tab === saved.tab) ?? "planner",
     departures: DEPARTURE_FILTERS.find((filter) => filter === saved.departures) ?? "all",
@@ -181,6 +193,14 @@ function readSaved(value: unknown): Saved {
       cheaper: similar.cheaper === true,
       younger: similar.younger === true,
       maxFee: readText(similar.maxFee),
+    },
+    performers: {
+      group: STAT_GROUPS.find((group) => group === performers.group) ?? "",
+      league: readText(performers.league) || DEFAULT_PERFORMER_BRIEF.league,
+      maxAge: readText(performers.maxAge),
+      maxValue: readText(performers.maxValue),
+      withinBudget: performers.withinBudget === true,
+      order: PERFORMER_ORDERS.find((order) => order === performers.order) ?? DEFAULT_PERFORMER_BRIEF.order,
     },
     agreed: {
       view: AGREED_VIEWS.find((view) => view === agreed.view) ?? DEFAULT_AGREED_BRIEF.view,
@@ -246,14 +266,25 @@ function ScoutingBrowserView({
   };
   const [error, setError] = useState<string | null>(null);
   const [picked, setTab] = useState<ScoutTab>(saved.tab);
-  // Where the game's layout does not place its transfers there are no agreed ones to show.
-  const { arrangesTransfers } = useContext(EditorContext);
-  const sectionsOf = (id: ScoutGroup) => GROUPS[id].filter((one) => one !== "agreed" || arrangesTransfers);
-  const tab = picked === "agreed" && !arrangesTransfers ? GROUPS.transfers[0] : picked;
+  // Where the game's layout does not place its transfers there are no agreed ones to show, and likewise the season; nor
+  // is there who becomes what, while the user's realistic career mode hides what that is told by.
+  const { arrangesTransfers, readsSeasons } = useContext(EditorContext);
+  const foretold = foretells(useRealistic());
+  const offered = (id: ScoutTab) =>
+    id === "agreed"
+      ? arrangesTransfers
+      : id === "performers"
+        ? readsSeasons
+        : id === "wonderkids" || id === "quality"
+          ? foretold
+          : true;
+  const sectionsOf = (id: ScoutGroup) => GROUPS[id].filter(offered);
+  const tab = offered(picked) ? picked : GROUPS.transfers[0];
   const [chosen, setChosen] = useState<Brief>(saved.brief);
   const [departureFilter, setDepartureFilter] = useState<DepartureFilter>(saved.departures);
   const [opportunities, patchOpportunities] = useBrief<OpportunityBrief>(saved.opportunities);
   const [similar, patchSimilar, setSimilar] = useBrief<SimilarBrief>(saved.similar);
+  const [performers, patchPerformers] = useBrief<PerformerBrief>(saved.performers);
   const [agreed, patchAgreed] = useBrief<AgreedBrief>(saved.agreed);
   const [depthView, setDepthView] = useState<DepthView>(saved.depthView);
   const [planner, patchPlanner] = useBrief<PlannerBrief>(saved.planner);
@@ -309,6 +340,7 @@ function ScoutingBrowserView({
     departures: departureFilter,
     opportunities,
     similar,
+    performers,
     agreed,
     depthView,
     planner,
@@ -413,7 +445,10 @@ function ScoutingBrowserView({
   const { report } = overview;
   const wage = overview.wageRoom ?? overview.wageBudget;
   const group = groupOf(tab);
-  const openGroup = (id: ScoutGroup) => show(left[id] ?? GROUPS[id][0]);
+  const openGroup = (id: ScoutGroup) => {
+    const sections = sectionsOf(id);
+    show(sections.find((one) => one === left[id]) ?? sections[0]);
+  };
 
   return (
     <div className={className}>
@@ -556,6 +591,16 @@ function ScoutingBrowserView({
             onReport={setReporting}
             onPlan={plan}
             hidden={tab !== "similar"}
+          />
+          <BestBuys
+            overview={overview}
+            version={reading}
+            brief={performers}
+            onBrief={patchPerformers}
+            onOpen={setShown}
+            onSimilar={findSimilar}
+            onPlan={plan}
+            hidden={tab !== "performers"}
           />
           <Agreed
             version={reading}

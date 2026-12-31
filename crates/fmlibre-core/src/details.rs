@@ -4,7 +4,7 @@ use fmlibre_mem::{Process, is_user_pointer};
 use serde::{Deserialize, Serialize};
 
 use crate::date::FmDate;
-use crate::medical::{Ban, Injury};
+use crate::medical::{Ban, Injury, RecurringInjury};
 use crate::players::PlayerSummary;
 use crate::profile::{ConcernLayout, Layout};
 use crate::relations::Relation;
@@ -118,6 +118,9 @@ pub struct PlayerDetails {
     pub traits: Vec<u8>,
     /// Current injuries (see [`crate::Session::injuries`]).
     pub injuries: Vec<Injury>,
+    /// The injuries that keep coming back to him (see [`crate::Session::recurring_injuries`]): `None` where the editor
+    /// cannot tell.
+    pub recurring_injuries: Option<Vec<RecurringInjury>>,
     /// Current bans (see [`crate::Session::bans`]).
     pub bans: Vec<Ban>,
     /// Secondary nationalities and homegrown status (see [`crate::Session::relations`]), and how many more his list
@@ -388,6 +391,7 @@ pub fn read_player_details(
         },
         // The session reads them, as they hang off a record of their own.
         injuries: Vec::new(),
+        recurring_injuries: None,
         bans: Vec::new(),
         ties: Vec::new(),
         tie_room: 0,

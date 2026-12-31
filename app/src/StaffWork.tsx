@@ -4,7 +4,7 @@
 // game shows some of it on his page and keeps the rest to itself. A human manager has the seven traits instead: his
 // tactic says how he plays.
 
-import { useContext, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { EditableValue } from "./EditControls";
 import { setTendency } from "./editing";
@@ -24,7 +24,7 @@ import {
 } from "./staffStyle";
 import type { StaffDetails, StaffStyle, Tendency } from "./types";
 import { useModal } from "./useModal";
-import { EditorContext } from "./useProfileEditing";
+import { useEditor } from "./useProfileEditing";
 import { useWriting } from "./useWriting";
 
 /** The jobs whose holders take training, by their contract codes; a player-coach's is one more. */
@@ -230,7 +230,7 @@ const tendencyName = (id: number): string => text.tendencyNames[id] ?? String(id
 
 /** What he tends to do and not to do, the strongest first, with the button that opens the dialog that changes it. */
 function Tendencies({ uid, name, tendencies }: { uid: number; name: string; tendencies: Tendency[] }) {
-  const { editable, readOnlyNote } = useContext(EditorContext);
+  const { editable, readOnlyNote } = useEditor("abilities");
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);

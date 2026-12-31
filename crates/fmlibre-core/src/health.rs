@@ -21,6 +21,7 @@ use crate::familiarity::HistoriesFound;
 use crate::game::GAME_PLUGIN;
 use crate::locate::{DatePlace, Found, date_candidates};
 use crate::profile::{CohesionLayout, Layout};
+use crate::realistic::ChangeGroup;
 use crate::session::Session;
 
 /// The share of the players sampled who have an entry for their club in their list of cohesion entries, at least. On
@@ -68,7 +69,8 @@ pub enum Check {
     /// A player's team belongs to a club and lists him.
     Teams,
     /// Members of staff have birth dates, abilities and attributes in range and contracts that point back at them,
-    /// and goalkeeping coaches, physios and scouts are better than others at what their job is about.
+    /// and goalkeeping coaches, physios and scouts are better than others at what their job is about. Guards the staff's
+    /// fields, and with it their moves and jobs ([`Session::staff_lock`]).
     Staff,
     /// A club's senior team points back at the club.
     Clubs,
@@ -84,7 +86,8 @@ pub enum Check {
 }
 
 /// The checks a change to the game's lists and records needs (moves, swaps, healing, captains, ties, clauses,
-/// retirements): it follows pointers from players, staff and clubs into contracts and teams.
+/// retirements): it follows pointers from players, staff and clubs into contracts and teams. On a build with a profile
+/// it needs the staff in place, and no more of their check (see [`Session::structure_lock`]).
 pub const STRUCTURE: [Check; 4] = [Check::Contracts, Check::Teams, Check::Staff, Check::Clubs];
 
 impl Check {
@@ -197,6 +200,10 @@ pub struct Health {
     /// What the date was weighed against.
     #[serde(skip)]
     pub evidence: DateEvidence,
+    /// Whether the staff are where the layout has them: their values in range, and their contracts pointing back at
+    /// them. What [`Check::Staff`] asks but for the comparison of their jobs.
+    #[serde(skip)]
+    pub staff_in_place: bool,
 }
 
 /// What the game's own data says about the in-game date: when contracts were signed and players joined their clubs,
@@ -307,6 +314,15 @@ impl Health {
         self.results.iter().any(|result| result.check == check && result.passed)
     }
 
+    /// Whether `check` passed as far as what it is about is where the layout has it: for the staff, whatever the
+    /// comparison of their jobs says.
+    pub fn in_place(&self, check: Check) -> bool {
+        match check {
+            Check::Staff => self.staff_in_place,
+            _ => self.passed(check),
+        }
+    }
+
     /// The checks that did not pass, in [`Check::ALL`] order.
     pub fn failed(&self) -> Vec<Check> {
         self.results.iter().filter(|result| !result.passed).map(|result| result.check).collect()
@@ -323,21 +339,34 @@ pub enum Lock {
     /// The game has loaded a save, or gone back to its main menu, since the editor read it (see
     /// [`crate::Session::save_changed`]): what the editor read may be another save's.
     SaveChanged,
+    /// The user closed the changes of this kind in the realistic career mode (see [`crate::RealisticRules`]).
+    Closed(ChangeGroup),
+    /// The mode hides the value, so it is not changed either.
+    Hidden,
 }
 
 impl Lock {
+    /// Whether it is the user's own rule that stops a change, and not something about the game: it can be lifted any
+    /// time.
+    pub fn is_rule(self) -> bool {
+        matches!(self, Lock::Closed(_) | Lock::Hidden)
+    }
+
     pub(crate) fn code(self) -> &'static str {
         match self {
             Lock::UnknownBuild => "guard.unknownBuild",
             Lock::Failed(_) => "guard.failed",
             Lock::SaveChanged => "guard.saveChanged",
+            Lock::Closed(_) => "guard.closed",
+            Lock::Hidden => "guard.hidden",
         }
     }
 
     pub(crate) fn params(self) -> Vec<(&'static str, String)> {
         match self {
-            Lock::UnknownBuild | Lock::SaveChanged => Vec::new(),
+            Lock::UnknownBuild | Lock::SaveChanged | Lock::Hidden => Vec::new(),
             Lock::Failed(check) => vec![("check", check.key().to_owned())],
+            Lock::Closed(group) => vec![("group", group.key().to_owned())],
         }
     }
 }
@@ -356,6 +385,10 @@ impl fmt::Display for Lock {
                 "the game has loaded a save, or gone back to its main menu, since the editor read it, so the editor \
                  writes nothing until it reads the game again",
             ),
+            Lock::Closed(group) => {
+                write!(f, "the rules of your realistic career mode leave {group} alone in this career")
+            }
+            Lock::Hidden => f.write_str("your realistic career mode hides this value, so it is not changed either"),
         }
     }
 }
@@ -534,6 +567,10 @@ const GAP: f64 = 20.0;
 /// differ from one career to another, so the check asks staff for less than the players' [`GAP`]. Read one byte off on
 /// the Mac save, the gaps were -9, -17 and -21 one way and -2 at physiotherapy the other (judging then reads judging
 /// ability, which scouts are good at too, and stays at 30).
+///
+/// The gaps say as much about the career as about the layout: they shrink with how good the staff are, and few scouts make
+/// a rough mean. A new career of small clubs, read right, had 35, 23 and 4 (#477); so on a build with a profile only the
+/// staff themselves wait for them (see [`Session::structure_lock`]).
 const STAFF_GAP: f64 = 10.0;
 
 /// Runs every check on the running game, and finds the in-game date.
@@ -675,7 +712,7 @@ pub(crate) fn check(session: &Session) -> Health {
     let signature = gaps.iter().all(|gap| gap.is_some_and(|gap| gap >= GAP));
 
     let (date, date_result) = find_date(session, &evidence);
-    let staff = check_staff(session);
+    let (staff, staff_in_place) = check_staff(session);
     let clubs = check_clubs(session);
     let mut cohesion = cohesion_lists.result(Check::Cohesion, 0.99, String::new());
     cohesion.passed &= cohesion_own.holds(MOST_WITH_COHESION);
@@ -743,6 +780,7 @@ pub(crate) fn check(session: &Session) -> Health {
         ],
         date,
         evidence,
+        staff_in_place,
     }
 }
 
@@ -985,8 +1023,9 @@ fn days_between(from: FmDate, to: FmDate) -> i64 {
     day(to) - day(from)
 }
 
-/// Members of staff: birth dates, abilities, attributes and ratings in range, and contracts that point back at them.
-fn check_staff(session: &Session) -> CheckResult {
+/// Members of staff: birth dates, abilities, attributes and ratings in range, contracts that point back at them, and
+/// jobs that show in their attributes; and whether they are in place (see [`staff_result`]).
+fn check_staff(session: &Session) -> (CheckResult, bool) {
     let mut tally = Tally::default();
     let mut contracts = Tally::default();
     // Goalkeeping by goalkeeping coaches and by other coaches, physiotherapy by physios and by coaches, judging
@@ -1063,9 +1102,17 @@ fn check_staff(session: &Session) -> CheckResult {
         gap(physios_physiotherapy, coaches_physiotherapy),
         gap(scouts_judging, physios_judging),
     ];
+    staff_result(tally, contracts, gaps)
+}
+
+/// What the check of the staff comes to, from those whose values are in range, those whose contracts point back at them
+/// and the gaps between their jobs (none where the sample had nobody of one); and whether they are in place, which the
+/// gaps have no say in (see [`Health::staff_in_place`]).
+fn staff_result(tally: Tally, contracts: Tally, gaps: [Option<f64>; 3]) -> (CheckResult, bool) {
     let shown = |gap: Option<f64>| gap.map_or_else(|| "-".to_owned(), |gap| format!("{gap:.0}"));
     let mut result = tally.result(Check::Staff, 0.97, String::new());
-    result.passed &= contracts.holds(0.95) && gaps.iter().all(|gap| gap.is_some_and(|gap| gap >= STAFF_GAP));
+    let in_place = result.passed && contracts.holds(0.95);
+    result.passed = in_place && gaps.iter().all(|gap| gap.is_some_and(|gap| gap >= STAFF_GAP));
     result.note = format!(
         "{} of {} contracts point back; goalkeeping gap {}, physiotherapy gap {}, judging gap {} (at least \
          {STAFF_GAP:.0})",
@@ -1075,7 +1122,7 @@ fn check_staff(session: &Session) -> CheckResult {
         shown(gaps[1]),
         shown(gaps[2])
     );
-    result
+    (result, in_place)
 }
 
 /// Job codes of contracts (see [`crate::job_name`]), whose members of staff are better at some things than others.
@@ -1153,6 +1200,31 @@ mod tests {
         assert!(!staff_birth_date_fits(Some(date(1899, 12, 31))));
         // A member of staff without a birth date still fits, as before.
         assert!(staff_birth_date_fits(None));
+    }
+
+    #[test]
+    fn staff_whose_jobs_hardly_show_are_still_in_place() {
+        let all = |sampled| Tally { fit: sampled, sampled };
+        let gaps = |goalkeeping, physiotherapy, judging| [Some(goalkeeping), Some(physiotherapy), Some(judging)];
+        let judged = |tally, contracts, gaps| {
+            let (result, in_place) = staff_result(tally, contracts, gaps);
+            (result.passed, in_place)
+        };
+        assert_eq!(judged(all(2_000), all(764), gaps(55.0, 57.0, 34.0)), (true, true));
+        // #477: a new career of small clubs, all of it read right, whose scouts judged little better than its physios.
+        assert_eq!(judged(all(2_000), all(434), gaps(35.0, 23.0, 4.0)), (false, true));
+        let (reported, _) = staff_result(all(2_000), all(434), gaps(35.0, 23.0, 4.0));
+        assert_eq!(
+            reported.note,
+            "434 of 434 contracts point back; goalkeeping gap 35, physiotherapy gap 23, judging gap 4 (at least 10)"
+        );
+        // Nobody of a job among those sampled.
+        assert_eq!(judged(all(2_000), all(434), [Some(35.0), Some(23.0), None]), (false, true));
+        // Contracts that point elsewhere, too few of them to tell, or values out of range: not in place, whatever the
+        // jobs show.
+        assert_eq!(judged(all(2_000), Tally { fit: 400, sampled: 434 }, gaps(55.0, 57.0, 34.0)), (false, false));
+        assert_eq!(judged(all(2_000), all(LEAST_SAMPLED - 1), gaps(55.0, 57.0, 34.0)), (false, false));
+        assert_eq!(judged(Tally { fit: 1_900, sampled: 2_000 }, all(434), gaps(55.0, 57.0, 34.0)), (false, false));
     }
 
     fn date(year: u16, month: u8, day: u8) -> FmDate {

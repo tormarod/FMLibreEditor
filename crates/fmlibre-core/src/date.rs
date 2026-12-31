@@ -74,6 +74,21 @@ impl FmDate {
         Some(Self { year, month: self.month, day })
     }
 
+    /// The same day of the month `months` later, or the last one of a shorter month.
+    pub fn plus_months(self, months: u16) -> Self {
+        let count = u32::from(self.year) * 12 + u32::from(self.month - 1) + u32::from(months);
+        let (year, month) = ((count / 12) as u16, (count % 12) as u8 + 1);
+        Self { year, month, day: self.day.min(month_length(year, month) as u8) }
+    }
+
+    /// The day of the week, 0 for Monday to 6 for Sunday.
+    pub fn weekday(self) -> u8 {
+        // 1 January of the year 1 of today's calendar was a Monday.
+        let before = i64::from(self.year) - 1;
+        let days = before * 365 + before / 4 - before / 100 + before / 400 + i64::from(self.day_of_year()) - 1;
+        (days % 7) as u8
+    }
+
     /// The date a number like 20290630 stands for, if it is a real one.
     pub fn from_number(number: i64) -> Option<Self> {
         let year = u16::try_from(number / 10_000).ok()?;
@@ -164,6 +179,26 @@ mod tests {
         assert_eq!(FmDate { year: 1950, month: 1, day: 1 }.plus_years(-50), None);
         assert_eq!(FmDate { year: 1950, month: 1, day: 1 }.plus_years(-49), date(1901, 1, 1));
         assert_eq!(FmDate { year: 65_000, month: 1, day: 1 }.plus_years(1_000), None);
+    }
+
+    #[test]
+    fn adds_months_keeping_the_day() {
+        let october = FmDate { year: 2033, month: 10, day: 31 };
+        assert_eq!(Some(october.plus_months(0)), date(2033, 10, 31));
+        assert_eq!(Some(october.plus_months(1)), date(2033, 11, 30));
+        assert_eq!(Some(october.plus_months(4)), date(2034, 2, 28));
+        assert_eq!(Some(october.plus_months(6)), date(2034, 4, 30));
+        assert_eq!(Some(october.plus_months(24)), date(2035, 10, 31));
+    }
+
+    #[test]
+    fn knows_the_day_of_the_week() {
+        let weekday = |year, month, day| FmDate { year, month, day }.weekday();
+        assert_eq!(weekday(2033, 10, 15), 5); // a Saturday, as the game shows it
+        assert_eq!(weekday(2026, 12, 28), 0);
+        assert_eq!(weekday(2024, 2, 29), 3);
+        assert_eq!(weekday(2000, 1, 1), 5);
+        assert_eq!(weekday(2100, 3, 1), 0);
     }
 
     #[test]

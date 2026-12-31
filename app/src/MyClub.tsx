@@ -23,6 +23,7 @@ import { ClubLogo, PICTURE_SIZE } from "./Picture";
 import { useEarlierAbilities } from "./PlayerProgress";
 import { signed } from "./progress";
 import { ReputationMeter, useProfileDetails } from "./ProfileParts";
+import { useRealistic } from "./realistic";
 import { SkeletonBlocks, SkeletonHead } from "./Skeleton";
 import { SquadTab, type ListedPlayers } from "./SquadTab";
 import type {
@@ -33,6 +34,7 @@ import type {
   EarlierAbility,
   FmDate,
   NextMatch,
+  RealisticRules,
   SquadPlayer,
   StaffPage,
   StaffSummary,
@@ -474,14 +476,15 @@ function CardDate({ date }: { date: FmDate | null }) {
 
 /**
  * The cards about the shown team's players that `shown` names, in its order. The one about contracts needs the game's
- * date, and is left out without it. The one about development says who rose and who fell since `month`, what each was
- * about a month ago where the records say.
+ * date, and is left out without it, and so are those about abilities while `rules` keep them from the user. The one
+ * about development says who rose and who fell since `month`, what each was about a month ago where the records say.
  */
 function cardsOf(
   team: ClubTeam,
   gameDate: FmDate | null,
   month: ReadonlyMap<number, EarlierAbility>,
   shown: readonly HomeCard[],
+  rules: RealisticRules,
 ): Card[] {
   const players = team.players;
   const pick = (wanted: (player: SquadPlayer) => boolean, order: (a: SquadPlayer, b: SquadPlayer) => number) =>
@@ -539,6 +542,10 @@ function cardsOf(
         };
       }
       case "development": {
+        // Ranges do not tell how far.
+        if (rules.ranges) {
+          return null;
+        }
         // How far each moved since about a month ago; nothing for one the records do not hold then.
         const gain = (player: SquadPlayer) =>
           player.currentAbility - (month.get(player.uid)?.currentAbility ?? player.currentAbility);
@@ -588,6 +595,9 @@ function cardsOf(
           value: (player) => several(player.concernedTeammates),
         };
       case "growth": {
+        if (rules.hidePotential || rules.ranges) {
+          return null;
+        }
         const room = (player: SquadPlayer) => player.potentialAbility - player.currentAbility;
         return {
           hint: text.cards.growthHint(GROWTH_ROOM),
@@ -689,7 +699,7 @@ function Attention({ team, version, gameDate, onOpen, listed, onList }: Attentio
     version,
     DEVELOPMENT_DAYS,
   );
-  const cards = cardsOf(team, gameDate, month, shown);
+  const cards = cardsOf(team, gameDate, month, shown, useRealistic());
   // The card whose players the table lists, as read now: once it has nobody left it lists everyone again, and while
   // it has players the table lists those it has now.
   const listedCard = listed ? cards.find((card) => card.title === listed.title) : undefined;

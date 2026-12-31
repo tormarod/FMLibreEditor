@@ -22,6 +22,9 @@ const TABS = `[...(${PROFILE}?.querySelectorAll(".profile-tabs [role=tab]") ?? [
 /** The profile's tab with this English name. */
 const TAB = (name) => `${TABS}.find((t) => t.textContent.trim() === ${JSON.stringify(name)})`;
 
+/** How many tabs a player's profile has: Statistics is one of them where the build's season can be read. */
+let tabs = 9;
+
 /** Opens the profile of the player with `uid` from the Players tab, and waits for its tabs. */
 async function openPlayer(copy, uid) {
   await copy.openTab("Players");
@@ -31,11 +34,12 @@ async function openPlayer(copy, uid) {
   await copy.waitFor(`${rows}.length === 1`, "the player's row");
   await sleep(400);
   await copy.click(`${rows}[0]`, "the player's row");
-  await copy.waitFor(`${TABS}.length === 8`, "the profile's tabs", 30000);
+  await copy.waitFor(`${TABS}.length === ${tabs}`, "the profile's tabs", 30000);
 }
 
 export async function run({ app, report }) {
   const connection = await app.must("current_connection");
+  tabs = connection.readsSeasons ? 9 : 8;
   const human = (await app.must("search_staff", { query: "", limit: 20 })).rows.some((member) => member.isHuman);
   if (!human || connection.gameDate == null) {
     report.skip("the records", "the save has no manager of the user's, or no date: the app keeps no records of it");

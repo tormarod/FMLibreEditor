@@ -303,9 +303,10 @@ pub(crate) fn played_positions(player: &PlayerSummary) -> Vec<&'static str> {
     out
 }
 
-/// The average current ability of the best eleven of `own`.
+/// The average current ability of the best eleven of `own`, of those whose abilities are shown.
 pub(crate) fn level_of(own: &[&PlayerSummary]) -> u16 {
-    let mut abilities: Vec<u32> = own.iter().map(|player| u32::from(player.current_ability)).collect();
+    let shown = own.iter().map(|player| u32::from(player.current_ability)).filter(|&ability| ability > 0);
+    let mut abilities: Vec<u32> = shown.collect();
     abilities.sort_unstable_by(|a, b| b.cmp(a));
     abilities.truncate(11);
     if abilities.is_empty() { 0 } else { (abilities.iter().sum::<u32>() / abilities.len() as u32) as u16 }
@@ -383,7 +384,8 @@ impl Session {
             if !buyable(player, buyer, human_clubs) || !age_fits(player, request.min_age, request.max_age) {
                 continue;
             }
-            let near_level = (lowest..=highest).contains(&player.current_ability);
+            // One of 0 is an ability the user is not shown (see `realistic.rs`).
+            let near_level = player.current_ability > 0 && (lowest..=highest).contains(&player.current_ability);
             let wonderkid = is_wonderkid(player, level);
             if !near_level && !wonderkid {
                 continue;

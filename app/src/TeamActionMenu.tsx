@@ -55,6 +55,8 @@ interface TeamActionMenuProps<A extends string> {
   actions: readonly MenuAction<A>[];
   /** Whether the game can be written to: without it the button is disabled, and says why. */
   editable: boolean;
+  /** Why it is not `editable`, where that is not what the app says of editing at all. */
+  waitingNote?: string;
   /** Whether a write is under way: the menu waits for it. */
   busy: boolean;
   onPick: (action: A) => void;
@@ -78,6 +80,7 @@ export function TeamActionMenu<A extends string = MenuItemAction>(props: TeamAct
   const { actions, editable, busy, onPick, buttonRef, onOpen, icon = false } = props;
   const { label = text.moreActions, title = text.moreActionsTitle, className = "squad-action squad-more" } = props;
   const { readOnlyNote } = useContext(EditorContext);
+  const { waitingNote = readOnlyNote } = props;
   const [anchor, setAnchor] = useState<Anchor | null>(null);
   const button = useRef<HTMLButtonElement | null>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -214,7 +217,7 @@ export function TeamActionMenu<A extends string = MenuItemAction>(props: TeamAct
         aria-disabled={busy || undefined}
         aria-label={icon ? label : undefined}
         disabled={!editable}
-        data-tip={editable ? (icon ? title || label : title) : readOnlyNote}
+        data-tip={editable ? (icon ? title || label : title) : waitingNote}
         onClick={() => {
           if (open) {
             setAnchor(null);

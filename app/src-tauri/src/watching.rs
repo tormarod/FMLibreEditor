@@ -3,126 +3,20 @@
 //! looked at when the app reads the game, when the user changes one, and with every record of the players' development,
 //! as the game's days go by.
 
-use std::io::ErrorKind;
-use std::path::{Path, PathBuf};
-use std::time::Duration;
-
-use fmlibre_core::{FmDate, Keeps, Notice, PlayerSummary, Watch, WatchedRow, World};
+use fmlibre_core::{Keeps, Notice, PlayerSummary, Watch, WatchedRow, World};
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
+use crate::career_file::CareerFile;
 use crate::careers::clean_name;
 use crate::planner::growth_edited;
-use crate::{AppState, Connection, Entity, Failure, history_file_name, not_connected, not_found};
+use crate::{AppState, Connection, Entity, Failure, not_connected, not_found};
 
 /// The folder in the app's data folder that keeps the watch lists of each career.
 pub(crate) const WATCH_FOLDER: &str = "watch";
 
-/// The name of the file of the watch lists of the career `save`.
-pub(crate) fn watch_file_name(save: &str) -> String {
-    history_file_name(save).replace(".jsonl", ".json")
-}
-
 /// The watch lists of the career the game has loaded, and the file they are kept in.
-#[derive(Default)]
-pub(crate) struct WatchFile {
-    /// None without a data folder or a known career: then lists cannot be made, as they would be lost.
-    path: Option<PathBuf>,
-    watch: Watch,
-    /// How often they changed since the app read them: the window asks for them again when this has moved on.
-    revision: u32,
-    /// Whether the file is behind the lists, as it could not be written.
-    unsaved: bool,
-}
-
-/// The lists the file at `path` holds: none where there is no file. One whose content does not read is set aside under
-/// another name, for the user to have, and the lists begin anew.
-fn read_watch(path: &Path) -> std::io::Result<Watch> {
-    // Another program may hold the file for a moment.
-    let mut read = std::fs::read(path);
-    for _ in 0..5 {
-        if !read.as_ref().is_err_and(|err| err.kind() != ErrorKind::NotFound) {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(40));
-        read = std::fs::read(path);
-    }
-    let bytes = match read {
-        Ok(bytes) => bytes,
-        Err(err) if err.kind() == ErrorKind::NotFound => return Ok(Watch::default()),
-        Err(err) => return Err(err),
-    };
-    if let Ok(watch) = serde_json::from_slice(&bytes) {
-        return Ok(watch);
-    }
-    let aside = (1..).map(|n| path.with_extension(format!("unreadable-{n}.json"))).find(|aside| !aside.exists());
-    std::fs::rename(path, aside.unwrap_or_else(|| path.with_extension("unreadable.json")))?;
-    Ok(Watch::default())
-}
-
-impl WatchFile {
-    /// The lists of the career `save` in `folder`. Where its file is there but cannot be read, none can be kept either:
-    /// the file is left as it is.
-    pub(crate) fn open(folder: Option<&Path>, save: Option<&str>) -> Self {
-        let path = folder.zip(save).map(|(folder, save)| folder.join(watch_file_name(save)));
-        let read = path.as_deref().map(read_watch).transpose();
-        let (path, watch) = read.map_or((None, None), |watch| (path, watch));
-        Self { path, watch: watch.unwrap_or_default(), revision: 0, unsaved: false }
-    }
-
-    /// Whether there is a file to keep the lists in.
-    pub(crate) fn is_kept(&self) -> bool {
-        self.path.is_some()
-    }
-
-    /// Makes the lists of the earlier career in the file `from` this career's, before those made in this one already.
-    pub(crate) fn continue_from(&mut self, from: &Path) -> std::io::Result<()> {
-        if self.path.is_none() || !from.exists() {
-            return Ok(());
-        }
-        let mut watch = read_watch(from)?;
-        watch.take_lists(self.watch.clone());
-        self.keep(watch)?;
-        if from.exists() { std::fs::remove_file(from) } else { Ok(()) }
-    }
-
-    /// Writes the lists whole to their file, through one beside it, so that a write cut short never leaves half a file.
-    fn write(&self, watch: &Watch) -> std::io::Result<()> {
-        let Some(path) = &self.path else {
-            return Ok(());
-        };
-        if let Some(folder) = path.parent() {
-            std::fs::create_dir_all(folder)?;
-        }
-        let part = path.with_extension("json.part");
-        std::fs::write(&part, serde_json::to_vec(watch)?)?;
-        std::fs::rename(&part, path)
-    }
-
-    /// Keeps `changed` in place of the lists, unless it is the same. Where it cannot be written the lists stay as they
-    /// were.
-    fn keep(&mut self, changed: Watch) -> std::io::Result<()> {
-        if changed == self.watch && !self.unsaved {
-            return Ok(());
-        }
-        self.write(&changed)?;
-        self.unsaved = false;
-        if changed != self.watch {
-            self.watch = changed;
-            self.revision += 1;
-        }
-        Ok(())
-    }
-
-    /// Keeps what a check found, in the app alone where it cannot be written: the next change writes it too.
-    fn keep_found(&mut self, found: Watch) {
-        if self.keep(found.clone()).is_err() && found != self.watch {
-            self.watch = found;
-            self.revision += 1;
-            self.unsaved = true;
-        }
-    }
-}
+pub(crate) type WatchFile = CareerFile<Watch>;
 
 /// A list as the window's column of lists shows it.
 #[derive(Serialize)]
@@ -175,7 +69,7 @@ impl Connection {
             Some(read) => World::new(today, read, timeline, own.as_ref(), &edited, fresh),
             None => World::new(today, self.players.iter(), timeline, own.as_ref(), &edited, fresh),
         };
-        Some(look(&world))
+        Some(look(&world.covered_by(&self.session.realistic())))
     }
 
     /// Looks for news of the players in the watch lists and of the players the game has just made (see
@@ -192,14 +86,15 @@ impl Connection {
         if !self.records_players() || self.frozen.boosts.values().any(|boost| boost.active) {
             return;
         }
-        let mut watch = self.watch.watch.clone();
+        let mut watch = self.watch.kept.clone();
         if self.with_world(players, fresh, |world| watch.check(world)).is_some() {
             self.watch.keep_found(watch);
         }
     }
 
     fn watch_view(&self) -> WatchView {
-        let watch = &self.watch.watch;
+        let watch = &self.watch.kept;
+        let rules = self.session.realistic();
         let counts = self.with_world(None, false, |world| watch.counts(world));
         let lists = watch.lists.iter().enumerate().map(|(i, list)| ListView {
             id: list.id,
@@ -214,8 +109,8 @@ impl Connection {
         });
         WatchView {
             lists: lists.collect(),
-            notices: watch.notices.clone(),
-            unread: watch.unread(),
+            notices: watch.told(&rules),
+            unread: watch.unread(&rules),
             revision: self.watch.revision,
             kept: self.watch.is_kept(),
         }
@@ -230,7 +125,7 @@ impl Connection {
         if !self.watch.is_kept() {
             return Err(Failure::new("career.none", "This save has no human manager."));
         }
-        let mut watch = self.watch.watch.clone();
+        let mut watch = self.watch.kept.clone();
         change(self, &mut watch)?;
         self.watch.keep(watch).map_err(|err| Failure::new("watch.files", err.to_string()))?;
         self.look_for_news(None, false);
@@ -248,10 +143,17 @@ fn full() -> Failure {
     Failure::new("watch.full", "That is as many lists, or players in a list, as the app keeps.")
 }
 
-/// Puts all of `players` in the list, or fails where it has no room for them.
-fn add_all(watch: &mut Watch, list: u32, players: Vec<&PlayerSummary>, today: Option<FmDate>) -> Result<(), Failure> {
+/// Puts all of `players` in the list, or fails where it has no room for them. Each with the ability the game holds,
+/// which his row may keep from the user (see `fmlibre_core::RealisticRules`): it is what he has gained since that is
+/// told.
+fn add_all(connection: &Connection, watch: &mut Watch, list: u32, players: Vec<&PlayerSummary>) -> Result<(), Failure> {
     let uids: Vec<u32> = players.iter().map(|player| player.uid).collect();
-    watch.add(list, players, today).ok_or_else(|| no_list(list))?;
+    let as_he_is = |player: &PlayerSummary| {
+        let current_ability = connection.session.true_ability(player);
+        PlayerSummary { current_ability, ..player.clone() }
+    };
+    let players: Vec<PlayerSummary> = players.into_iter().map(as_he_is).collect();
+    watch.add(list, &players, connection.session.game_date()).ok_or_else(|| no_list(list))?;
     if uids.iter().all(|&uid| watch.holding(uid).contains(&list)) { Ok(()) } else { Err(full()) }
 }
 
@@ -272,8 +174,9 @@ pub(crate) fn watch_lists(state: State<'_, AppState>) -> Result<WatchView, Failu
 #[tauri::command(async)]
 pub(crate) fn watch_news(state: State<'_, AppState>) -> Result<WatchNews, Failure> {
     let guard = state.lock()?;
-    let kept = &guard.as_ref().ok_or_else(not_connected)?.watch;
-    Ok(WatchNews { unread: kept.watch.unread(), revision: kept.revision })
+    let connection = guard.as_ref().ok_or_else(not_connected)?;
+    let watch = &connection.watch;
+    Ok(WatchNews { unread: watch.kept.unread(&connection.session.realistic()), revision: watch.revision })
 }
 
 /// The players of the watch list `list` as they are now, with what has changed since they were put in it.
@@ -281,8 +184,8 @@ pub(crate) fn watch_news(state: State<'_, AppState>) -> Result<WatchNews, Failur
 pub(crate) fn watch_list(state: State<'_, AppState>, list: u32) -> Result<Vec<WatchedRow>, Failure> {
     let guard = state.lock()?;
     let connection = guard.as_ref().ok_or_else(not_connected)?;
-    let rows = connection.with_world(None, false, |world| connection.watch.watch.rows(list, world));
-    rows.unwrap_or_else(|| connection.watch.watch.list(list).map(|_| Vec::new())).ok_or_else(|| no_list(list))
+    let rows = connection.with_world(None, false, |world| connection.watch.kept.rows(list, world));
+    rows.unwrap_or_else(|| connection.watch.kept.list(list).map(|_| Vec::new())).ok_or_else(|| no_list(list))
 }
 
 /// Makes a watch list, with the players `uids` in it, or one that keeps itself.
@@ -299,7 +202,7 @@ pub(crate) fn create_watch_list(
     connection.change_watch(|connection, watch| {
         let id = watch.create(name, keeps).ok_or_else(full)?;
         let players: Vec<_> = uids.iter().filter_map(|&uid| connection.players.get(uid)).collect();
-        if players.is_empty() { Ok(()) } else { add_all(watch, id, players, connection.session.game_date()) }
+        if players.is_empty() { Ok(()) } else { add_all(connection, watch, id, players) }
     })
 }
 
@@ -347,7 +250,7 @@ pub(crate) fn watch_players(
         }
         let find = |&uid: &u32| connection.players.get(uid).ok_or_else(|| not_found(Entity::Player, uid));
         let players = uids.iter().map(find).collect::<Result<Vec<_>, _>>()?;
-        add_all(watch, list, players, connection.session.game_date())
+        add_all(connection, watch, list, players)
     })
 }
 
@@ -375,52 +278,22 @@ mod tests {
     use super::*;
 
     #[test]
-    fn watch_lists_are_kept_in_a_file_for_each_career() {
+    fn an_earlier_career_s_lists_come_before_those_made_already() {
         let folder = std::env::temp_dir().join(format!("fmlibre-watch-{}", std::process::id()));
-        assert_eq!(watch_file_name("Steam:1@00ff"), "Steam-1-00ff.json");
-        let mut kept = WatchFile::open(Some(&folder), Some("Steam:1"));
-        assert_eq!(kept.watch, Watch::default());
-        let mut watch = kept.watch.clone();
-        watch.create("Future stars".to_owned(), None).expect("a list");
-        kept.keep(watch.clone()).expect("written");
-        assert_eq!((kept.revision, &kept.watch), (1, &watch));
-        // The same lists again are no change.
-        kept.keep(watch.clone()).expect("nothing to write");
-        assert_eq!(kept.revision, 1);
-        assert_eq!(WatchFile::open(Some(&folder), Some("Steam:1")).watch, watch);
-        assert_eq!(WatchFile::open(Some(&folder), Some("Steam:2")).watch, Watch::default());
-        // Without a career there is nowhere to keep them; a file that does not read is set aside.
-        assert!(WatchFile::open(Some(&folder), None).path.is_none());
-        std::fs::write(folder.join("Steam-1.json"), b"{\"lists\":[{").expect("written");
-        assert_eq!(WatchFile::open(Some(&folder), Some("Steam:1")).watch, Watch::default());
-        let aside = std::fs::read(folder.join("Steam-1.unreadable-1.json")).expect("set aside");
-        assert_eq!(aside, b"{\"lists\":[{");
-
-        // The lists of an earlier career come before those made in this one already.
         let named = |name: &str| {
             let mut watch = Watch::default();
             watch.create(name.to_owned(), None).expect("a list");
             watch
         };
-        let names = |kept: &WatchFile| kept.watch.lists.iter().map(|list| list.name.clone()).collect::<Vec<_>>();
+        let names = |file: &WatchFile| file.kept.lists.iter().map(|list| list.name.clone()).collect::<Vec<_>>();
         WatchFile::open(Some(&folder), Some("Steam:3")).keep(named("Earlier")).expect("written");
-        let mut kept = WatchFile::open(Some(&folder), Some("Steam:4"));
-        kept.keep(named("New")).expect("written");
-        kept.continue_from(&folder.join("Steam-3.json")).expect("continued");
-        assert_eq!(names(&kept), ["Earlier", "New"]);
-        assert_ne!(kept.watch.lists[0].id, kept.watch.lists[1].id);
+        let mut file = WatchFile::open(Some(&folder), Some("Steam:4"));
+        file.keep(named("New")).expect("written");
+        file.continue_from(&folder.join("Steam-3.json"), Watch::take_lists).expect("continued");
+        assert_eq!(names(&file), ["Earlier", "New"]);
+        assert_ne!(file.kept.lists[0].id, file.kept.lists[1].id);
         assert_eq!(names(&WatchFile::open(Some(&folder), Some("Steam:4"))), ["Earlier", "New"]);
         assert!(!folder.join("Steam-3.json").exists());
-
-        // A change that cannot be written is not kept; what a check found is, and is written with the next change.
-        kept.path = Some(folder.join("Steam-4.json").join("under a file.json"));
-        kept.keep(named("Lost")).expect_err("no such folder");
-        assert_eq!(names(&kept), ["Earlier", "New"]);
-        kept.keep_found(named("Found"));
-        assert_eq!((names(&kept), kept.unsaved), (vec!["Found".to_owned()], true));
-        kept.path = Some(folder.join("Steam-4.json"));
-        kept.keep(named("Found")).expect("written");
-        assert_eq!(names(&WatchFile::open(Some(&folder), Some("Steam:4"))), ["Found"]);
         let _ = std::fs::remove_dir_all(folder);
     }
 

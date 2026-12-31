@@ -4,6 +4,8 @@
 use crate::details::POSITIONS;
 use crate::filter::{player_attribute, staff_attribute};
 use crate::players::PlayerSummary;
+use crate::scout_reports::ScoutsSay;
+use crate::season_stats::Stat;
 use crate::staff::StaffSummary;
 
 /// A value of an added column as the window gets it: a number, or none where the game has none.
@@ -25,11 +27,19 @@ pub enum PlayerColumn {
     Attribute(usize),
     /// A position rating (1–20), by its place in [`POSITIONS`].
     Position(usize),
+    /// A figure of his league matches this season, in hundredths (see `season_stats.rs`).
+    Season(Stat),
+    /// Of a hundred of those at his part of the pitch in his league, how many he plays better than.
+    Performance,
+    /// A part of what the user's scouts report of him (see `scout_reports.rs`).
+    Scouts(ScoutsSay),
 }
 
 impl PlayerColumn {
     /// The column of `id`: "fullName", "height", "wage", "transferListed", "loanListed", or the key the editor's fields
-    /// give an attribute or a position rating ("attribute.pace", "position.dc"); none for any other.
+    /// give an attribute or a position rating ("attribute.pace", "position.dc"), a figure of the season
+    /// ("season.goals90", "season.performance") or a part of the scouts' report ("scouts.potential"); none for any
+    /// other.
     pub fn parse(id: &str) -> Option<Self> {
         Some(match id {
             "fullName" => Self::FullName,
@@ -37,9 +47,14 @@ impl PlayerColumn {
             "wage" => Self::Wage,
             "transferListed" => Self::TransferListed,
             "loanListed" => Self::LoanListed,
+            "season.performance" => Self::Performance,
             _ => {
                 if let Some(key) = id.strip_prefix("attribute.") {
                     Self::Attribute(player_attribute(key)?)
+                } else if let Some(key) = id.strip_prefix("season.") {
+                    Self::Season(Stat::parse(key)?)
+                } else if let Some(key) = id.strip_prefix("scouts.") {
+                    Self::Scouts(ScoutsSay::parse(key)?)
                 } else {
                     let key = id.strip_prefix("position.")?;
                     Self::Position(POSITIONS.iter().position(|&known| known == key)?)
@@ -48,8 +63,13 @@ impl PlayerColumn {
         })
     }
 
+    /// Whether it shows what he did this season, which the summaries hold only once read.
+    pub fn asks_season(self) -> bool {
+        matches!(self, Self::Season(_) | Self::Performance)
+    }
+
     /// What `p` shows in this column; none where the game has nothing for him (a rating the layout does not place, no
-    /// contract), and none for the full name, a text.
+    /// contract, no league match this season), and none for the full name, a text.
     pub fn value(self, p: &PlayerSummary) -> ColumnValue {
         match self {
             Self::FullName => None,
@@ -60,6 +80,9 @@ impl PlayerColumn {
             Self::LoanListed => p.wage.map(|_| i64::from(p.loan_listed)),
             Self::Attribute(at) => rating(p.attributes.get(at).copied()),
             Self::Position(at) => rating(p.position_ratings.get(at).copied()),
+            Self::Season(stat) => p.season.as_ref()?.listed(stat).map(|figure| (figure * 100.0).round() as i64),
+            Self::Performance => p.season.as_ref()?.performance.map(i64::from),
+            Self::Scouts(part) => p.scouted.as_ref().map(|view| part.of(view)),
         }
     }
 }
@@ -120,6 +143,7 @@ mod tests {
     use crate::date::FmDate;
     use crate::details::ATTRIBUTE_GROUPS;
     use crate::filter::attribute_keys;
+    use crate::scout_reports::ScoutsView;
     use crate::staff::STAFF_ATTRIBUTE_GROUPS;
 
     /// A player whose every attribute is 1 but pace 17, with a rating of 18 at DC.
@@ -170,6 +194,23 @@ mod tests {
         let free = PlayerSummary { wage: None, height_cm: 0, ..player() };
         let values = player_extra(&[free], &ids(&["wage", "transferListed", "loanListed", "height"]));
         assert_eq!(values, [vec![None, None, None, None]]);
+    }
+
+    #[test]
+    fn what_the_scouts_say_is_shown_of_those_they_report_on() {
+        let view = ScoutsView {
+            knowledge: 66,
+            level: 4,
+            recommendation: 71,
+            ability: [15, 17],
+            potential: [17, 19],
+            date: None,
+        };
+        let rows = [PlayerSummary { scouted: Some(view), ..player() }, player()];
+        let asked =
+            ids(&["scouts.ability", "scouts.potential", "scouts.recommendation", "scouts.knowledge", "scouts.x"]);
+        let said = vec![Some(1517), Some(1719), Some(71), Some(66), None];
+        assert_eq!(player_extra(&rows, &asked), [said, vec![None; 5]]);
     }
 
     #[test]

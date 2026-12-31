@@ -17,9 +17,10 @@ use serde::{Deserialize, Serialize, Serializer};
 
 use crate::{
     ATTRIBUTE_GROUPS, Attribute, ClubDetails, ClubSummary, Contract, Entity, FmDate, International, LoanDetails,
-    PERSONALITY, PlayerDetails, PlayerSummary, RELEASE_CLAUSE, RELEASE_CLAUSES, Reputation, STAFF_ATTRIBUTE_GROUPS,
-    SUPPORTER_MIX, SUPPORTER_TRAITS, Session, StaffContract, StaffDetails, StaffSummary, job_name, read_player_details,
-    read_staff_details, release_clause_expiry, release_clause_never_expires,
+    PERSONALITY, PlayerDetails, PlayerSummary, RELEASE_CLAUSE, RELEASE_CLAUSES, RealisticRules, Reputation,
+    STAFF_ATTRIBUTE_GROUPS, SUPPORTER_MIX, SUPPORTER_TRAITS, SeenAbility, Session, StaffContract, StaffDetails,
+    StaffSummary, job_name, read_player_details, read_staff_details, release_clause_expiry,
+    release_clause_never_expires,
 };
 
 /// How an export writes the players, staff or clubs.
@@ -59,6 +60,8 @@ pub struct ExportHeader {
     /// for working out how the game weighs them, where the steps between two shown values count. Staff exports keep
     /// the scale the game shows, as some of their attributes are stored on it.
     pub stored_attributes: bool,
+    /// What the user has chosen not to see (see [`crate::RealisticRules`]): an ability is written as it is shown.
+    pub rules: RealisticRules,
 }
 
 /// What an export wrote.
@@ -126,6 +129,7 @@ impl Session {
             players.iter().filter_map(|player| match read_player_details(&self.process, &self.layout, player) {
                 Ok(Some(mut details)) => {
                     exported.count += 1;
+                    header.rules.cover_player_details(&mut details);
                     // The profile's loan hangs off a record of its own: a few reads for each player.
                     details.loan = self.loan(player).unwrap_or(None);
                     details.sale_shares = shares.as_ref().map(|all| all.get(&player.uid).cloned().unwrap_or_default());
@@ -156,8 +160,9 @@ impl Session {
         let mut exported = Exported::default();
         let details = staff.iter().filter_map(|member| {
             match read_staff_details(&self.process, &self.plugin, &self.layout, member) {
-                Ok(Some(details)) => {
+                Ok(Some(mut details)) => {
                     exported.count += 1;
+                    header.rules.cover_staff_details(&mut details);
                     Some(details)
                 }
                 _ => {
@@ -249,7 +254,8 @@ impl Columns<PlayerDetails> {
     }
 }
 
-fn csv_columns(game_date: Option<FmDate>, stored_attributes: bool) -> Columns<PlayerDetails> {
+fn csv_columns(header: &ExportHeader) -> Columns<PlayerDetails> {
+    let (game_date, stored_attributes) = (header.game_date, header.stored_attributes);
     let mut columns = Columns::<PlayerDetails>::default();
     columns.add("game_date", move |_| game_date.map(iso).unwrap_or_default());
     columns.add("uid", |d| d.summary.uid.to_string());
@@ -267,8 +273,10 @@ fn csv_columns(game_date: Option<FmDate>, stored_attributes: bool) -> Columns<Pl
     columns.loan("loan_parent_club_uid", |l| text(l.parent_uid));
     columns.loan("loan_until", |l| l.until.map(iso).unwrap_or_default());
     columns.add("positions", |d| positions(&d.summary).join(" "));
-    columns.add("current_ability", |d| d.summary.current_ability.to_string());
-    columns.add("potential_ability", |d| d.summary.potential_ability.to_string());
+    let rules = header.rules.clone();
+    columns.add("current_ability", move |d| text(rules.seen(d.summary.current_ability.into())));
+    let rules = header.rules.clone();
+    columns.add("potential_ability", move |d| text(rules.seen(d.summary.potential_ability.into())));
     columns.add("height_cm", |d| d.height_cm.to_string());
     for key in RATINGS {
         columns.add(format!("rating_{key}"), move |d| text(d.position_ratings.get(key)));
@@ -318,7 +326,8 @@ impl Columns<StaffDetails> {
 }
 
 /// The columns of a staff export: who they are, their job and employer, then what their profile shows.
-fn staff_columns(game_date: Option<FmDate>) -> Columns<StaffDetails> {
+fn staff_columns(header: &ExportHeader) -> Columns<StaffDetails> {
+    let game_date = header.game_date;
     let mut columns = Columns::<StaffDetails>::default();
     columns.add("game_date", move |_| game_date.map(iso).unwrap_or_default());
     columns.add("uid", |d| d.summary.uid.to_string());
@@ -331,8 +340,10 @@ fn staff_columns(game_date: Option<FmDate>) -> Columns<StaffDetails> {
     columns.add("job_code", |d| text(staff_job(d)));
     columns.add("job", |d| staff_job(d).and_then(job_name).unwrap_or_default().to_owned());
     columns.add("human_manager", |d| d.summary.is_human.to_string());
-    columns.add("current_ability", |d| d.summary.current_ability.to_string());
-    columns.add("potential_ability", |d| d.summary.potential_ability.to_string());
+    let rules = header.rules.clone();
+    columns.add("current_ability", move |d| text(rules.seen(d.summary.current_ability.into())));
+    let rules = header.rules.clone();
+    columns.add("potential_ability", move |d| text(rules.seen(d.summary.potential_ability.into())));
     for key in STAFF_ATTRIBUTE_GROUPS.iter().flat_map(|(_, keys)| keys.iter().copied()) {
         columns.add(key, move |d| text(d.attributes.get(key).map(|attribute| attribute.value)));
     }
@@ -453,7 +464,7 @@ fn write_csv(
     players: impl Iterator<Item = PlayerDetails>,
     separator: u8,
 ) -> io::Result<()> {
-    write_rows(out, &csv_columns(header.game_date, header.stored_attributes), players, separator)
+    write_rows(out, &csv_columns(header), players, separator)
 }
 
 /// A player's attribute as an export writes it: as stored (0–100) or as shown (1–20).
@@ -468,7 +479,7 @@ fn write_staff_csv(
     staff: impl Iterator<Item = StaffDetails>,
     separator: u8,
 ) -> io::Result<()> {
-    write_rows(out, &staff_columns(header.game_date), staff, separator)
+    write_rows(out, &staff_columns(header), staff, separator)
 }
 
 /// Writes the clubs as CSV: a row of column names, then a row per club, each cell apart by `separator`.
@@ -527,7 +538,7 @@ fn write_json(
     write!(out, "  \"players\": [")?;
     for (i, details) in players.enumerate() {
         out.write_all(if i == 0 { b"\n    " } else { b",\n    " })?;
-        serde_json::to_writer(&mut *out, &JsonPlayer::new(&details, header.stored_attributes))?;
+        serde_json::to_writer(&mut *out, &JsonPlayer::new(&details, header))?;
     }
     writeln!(out, "\n  ]\n}}")
 }
@@ -543,7 +554,7 @@ fn write_staff_json(
     write!(out, "  \"staff\": [")?;
     for (i, details) in staff.enumerate() {
         out.write_all(if i == 0 { b"\n    " } else { b",\n    " })?;
-        serde_json::to_writer(&mut *out, &JsonStaff::from(&details))?;
+        serde_json::to_writer(&mut *out, &JsonStaff::new(&details, header))?;
     }
     writeln!(out, "\n  ]\n}}")
 }
@@ -591,8 +602,9 @@ struct JsonPlayer<'a> {
     /// None for a player who is not on loan.
     loan: Option<JsonLoan<'a>>,
     positions: Vec<String>,
-    current_ability: u16,
-    potential_ability: i16,
+    /// Numbers; where the realistic career mode covers them, none, or the range shown, as a text ("140-159").
+    current_ability: Option<SeenAbility>,
+    potential_ability: Option<SeenAbility>,
     height_cm: u16,
     position_ratings: InOrder<String, Option<u8>>,
     /// 1–20, or 0–100 as stored (see `ExportHeader::stored_attributes`), in the game's groups.
@@ -664,8 +676,9 @@ struct JsonClause {
 }
 
 impl<'a> JsonPlayer<'a> {
-    /// The player `d`, with his attributes as stored (0–100) or as shown (1–20).
-    fn new(d: &'a PlayerDetails, stored_attributes: bool) -> Self {
+    /// The player `d`, his attributes as stored (0–100) or as shown (1–20) and his abilities as `header` says.
+    fn new(d: &'a PlayerDetails, header: &ExportHeader) -> Self {
+        let stored_attributes = header.stored_attributes;
         let p = &d.summary;
         let attributes = ATTRIBUTE_GROUPS.iter().flat_map(|(_, keys)| keys.iter().copied());
         Self {
@@ -685,8 +698,8 @@ impl<'a> JsonPlayer<'a> {
                 until: l.until.map(iso),
             }),
             positions: positions(p),
-            current_ability: p.current_ability,
-            potential_ability: p.potential_ability,
+            current_ability: header.rules.seen(p.current_ability.into()),
+            potential_ability: header.rules.seen(p.potential_ability.into()),
             height_cm: d.height_cm,
             position_ratings: InOrder(
                 RATINGS.iter().map(|&key| (key.to_uppercase(), d.position_ratings.get(key).copied())).collect(),
@@ -755,8 +768,9 @@ struct JsonStaff<'a> {
     job_name: Option<&'static str>,
     /// The manager the player controls in this save.
     human_manager: bool,
-    current_ability: u16,
-    potential_ability: i16,
+    /// As a player's.
+    current_ability: Option<SeenAbility>,
+    potential_ability: Option<SeenAbility>,
     /// 1–20, in the game's groups; only those the build's layout places.
     attributes: InOrder<&'static str, u8>,
     personality: InOrder<&'static str, Option<u8>>,
@@ -774,8 +788,8 @@ struct JsonStaffContract {
     joined: Option<String>,
 }
 
-impl<'a> From<&'a StaffDetails> for JsonStaff<'a> {
-    fn from(d: &'a StaffDetails) -> Self {
+impl<'a> JsonStaff<'a> {
+    fn new(d: &'a StaffDetails, header: &ExportHeader) -> Self {
         let s = &d.summary;
         let attributes = STAFF_ATTRIBUTE_GROUPS.iter().flat_map(|(_, keys)| keys.iter().copied());
         let job = staff_job(d);
@@ -790,8 +804,8 @@ impl<'a> From<&'a StaffDetails> for JsonStaff<'a> {
             job,
             job_name: job.and_then(job_name),
             human_manager: s.is_human,
-            current_ability: s.current_ability,
-            potential_ability: s.potential_ability,
+            current_ability: header.rules.seen(s.current_ability.into()),
+            potential_ability: header.rules.seen(s.potential_ability.into()),
             attributes: InOrder(attributes.filter_map(|key| Some((key, d.attributes.get(key)?.value))).collect()),
             personality: InOrder(PERSONALITY.iter().map(|&key| (key, d.personality.get(key).copied())).collect()),
             reputation: d.reputation,
@@ -1108,14 +1122,14 @@ fn condition_text(kind: u16, value: u16) -> String {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::collections::BTreeMap;
 
     use super::*;
     use crate::clubs::Stadium;
     use crate::{Attribute, Clause, Finances, LoanEnd, POSITIONS};
 
-    fn saka() -> PlayerDetails {
+    pub(crate) fn saka() -> PlayerDetails {
         let summary = PlayerSummary {
             uid: 28122642,
             name: "Bukayo Saka".to_owned(),
@@ -1178,6 +1192,7 @@ mod tests {
             morale: 15,
             traits: Vec::new(),
             injuries: Vec::new(),
+            recurring_injuries: None,
             bans: Vec::new(),
             ties: Vec::new(),
             tie_room: 0,
@@ -1272,7 +1287,7 @@ mod tests {
     }
 
     /// A manager with a contract, and one out of work: no club, no contract.
-    fn arteta() -> StaffDetails {
+    pub(crate) fn arteta() -> StaffDetails {
         let summary = StaffSummary {
             full_name: Some("Mikel Arteta Amatriain".to_owned()),
             date_of_birth: Some(FmDate { year: 1982, month: 3, day: 26 }),
@@ -1338,7 +1353,37 @@ mod tests {
             game: "FM27 Steam build 26340721".to_owned(),
             game_date: Some(FmDate { year: 2027, month: 1, day: 2 }),
             stored_attributes: false,
+            rules: RealisticRules::default(),
         }
+    }
+
+    /// What the realistic career mode hides is not in a file either.
+    #[test]
+    fn abilities_are_written_as_the_user_sees_them() {
+        let rules = RealisticRules { on: true, scouted_only: false, ..RealisticRules::default() };
+        let mode = ExportHeader { rules: rules.clone(), ..header() };
+        let covered = || {
+            let mut details = saka();
+            rules.cover_player_details(&mut details);
+            details
+        };
+        let mut out = Vec::new();
+        write_json(&mut out, &mode, std::iter::once(covered())).unwrap();
+        let value: serde_json::Value = serde_json::from_str(&String::from_utf8(out).unwrap()).unwrap();
+        let player = &value["players"][0];
+        assert_eq!(player["currentAbility"], "180-200");
+        assert_eq!(player["potentialAbility"], serde_json::Value::Null);
+        assert_eq!(player["personality"]["ambition"], serde_json::Value::Null);
+        assert_eq!(player["attributes"]["consistency"], serde_json::Value::Null);
+        assert_eq!(player["attributes"]["finishing"], 14);
+
+        let mut out = Vec::new();
+        write_csv(&mut out, &mode, std::iter::once(covered()), b',').unwrap();
+        let text = String::from_utf8(out).unwrap();
+        let mut lines = text.lines().map(|line| line.split(',').collect::<Vec<_>>());
+        let (names, cells) = (lines.next().expect("names"), lines.next().expect("a player"));
+        let cell = |name: &str| cells[names.iter().position(|column| *column == name).expect(name)];
+        assert_eq!((cell("current_ability"), cell("potential_ability")), ("180-200", ""));
     }
 
     #[test]

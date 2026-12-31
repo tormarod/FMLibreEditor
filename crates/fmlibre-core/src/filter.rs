@@ -8,7 +8,10 @@ use crate::columns::{PlayerColumn, StaffColumn};
 use crate::date::FmDate;
 use crate::details::{ATTRIBUTE_GROUPS, POSITIONS};
 use crate::players::{PLAYABLE_RATING, PlayerSummary};
+use crate::realistic::RealisticRules;
+use crate::scout_reports::ScoutsBound;
 use crate::scouting::known_value;
+use crate::season_stats::{SeasonLine, Stat};
 use crate::staff::{STAFF_ATTRIBUTE_GROUPS, StaffSummary};
 use crate::text::fold;
 
@@ -55,6 +58,30 @@ impl AttributeBound {
             }
             _ => false,
         }
+    }
+}
+
+/// A bound on one figure of a player's league matches this season: at least `min` and at most `max`, either of which may
+/// be unset.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct StatBound {
+    /// The key of a figure (see [`crate::STATS`]).
+    pub key: String,
+    pub min: Option<f32>,
+    pub max: Option<f32>,
+}
+
+impl StatBound {
+    /// Whether `season` keeps to the bound: a player without the figure keeps to none, as one without league matches or
+    /// with too few minutes for it.
+    fn holds(&self, season: Option<&SeasonLine>) -> bool {
+        Stat::parse(&self.key).and_then(|stat| season?.listed(stat)).is_some_and(|figure| {
+            // As the list shows it, to two places: a player at 0.50 there is at least 0.5.
+            let shown = (figure * 100.0).round();
+            self.min.is_none_or(|min| shown >= (min * 100.0).round())
+                && self.max.is_none_or(|max| shown <= (max * 100.0).round())
+        })
     }
 }
 
@@ -255,6 +282,10 @@ pub struct PlayerFilter {
     pub made_by_game: Option<bool>,
     /// Bounds on attributes, every one of which must hold.
     pub attributes: Vec<AttributeBound>,
+    /// Bounds on what he did in his league this season, every one of which must hold.
+    pub stats: Vec<StatBound>,
+    /// What the user's scouts have to say of him.
+    pub scouts: ScoutsBound,
     /// Only the players with these UIDs, e.g. the user's favourites; an empty list matches no one.
     pub uids: Option<Vec<u32>>,
 }
@@ -280,6 +311,8 @@ pub struct PlayerFilterNeeds {
     pub relations: bool,
     /// Whether he is injured and whether he is banned: [`PlayerSummary::injured`] and [`PlayerSummary::banned`].
     pub medical: bool,
+    /// What he did this season: [`PlayerSummary::season`].
+    pub season: bool,
 }
 
 impl PlayerFilter {
@@ -288,7 +321,15 @@ impl PlayerFilter {
     /// a search or export has not filled yet.
     pub fn prepare(&mut self, own_clubs: &[u32]) -> PlayerFilterNeeds {
         self.fill_own_clubs(own_clubs);
-        PlayerFilterNeeds { relations: self.asks_relations(), medical: self.asks_medical() }
+        PlayerFilterNeeds { relations: self.asks_relations(), medical: self.asks_medical(), season: self.asks_season() }
+    }
+
+    /// Asks of the abilities what rows covered as `rules` say can answer (see `RealisticRules::least_asked`). Call it
+    /// before every `matches` over such rows.
+    pub fn cover(&mut self, rules: &RealisticRules) {
+        let (unknown, hidden) = (rules.asks_scouts(), rules.asks_scouts() || rules.hides_potential());
+        cover_abilities(rules, unknown, &mut self.min_current_ability, self.max_current_ability);
+        cover_abilities(rules, hidden, &mut self.min_potential_ability, self.max_potential_ability);
     }
 
     /// Whether the filter asks for secondary nationalities or trainings: only alongside a non-blank name, since without
@@ -300,6 +341,11 @@ impl PlayerFilter {
     /// Whether the filter asks for injuries and bans, which the summaries do not hold until read.
     pub fn asks_medical(&self) -> bool {
         self.injured.is_some() || self.banned.is_some()
+    }
+
+    /// Whether the filter asks for what the players did this season, which the summaries do not hold until read.
+    pub fn asks_season(&self) -> bool {
+        !self.stats.is_empty()
     }
 
     /// Fills the clubs `exclude_own_club` leaves out from the clubs the user's human managers run; empties them when
@@ -343,6 +389,20 @@ impl PlayerFilter {
             && self.banned.is_none_or(|banned| p.banned == banned)
             && (self.traits.is_empty() || self.traits.iter().any(|&bit| bit < 64 && p.traits >> bit & 1 == 1))
             && self.made_by_game.is_none_or(|made| p.made_by_game == Some(made))
+            && self.stats.iter().all(|bound| bound.holds(p.season.as_deref()))
+            && self.scouts.holds(p.scouted.as_ref())
+    }
+}
+
+/// Has the least of an ability, `least`, ask what rows covered as `rules` say can answer, with `most` asked of it too;
+/// `kept_back` is whether the rows may keep it from the user.
+fn cover_abilities<T>(rules: &RealisticRules, kept_back: bool, least: &mut Option<T>, most: Option<T>)
+where
+    T: Copy + Into<i64> + TryFrom<i64>,
+{
+    if rules.covers() {
+        let asked = rules.least_asked(kept_back, least.map(T::into), most.map(T::into));
+        *least = asked.and_then(|asked| T::try_from(asked).ok());
     }
 }
 
@@ -457,8 +517,9 @@ pub fn sort_players(players: &mut [&PlayerSummary], order: PlayerOrder) {
 pub fn sort_players_by(players: &mut [&PlayerSummary], orders: &[PlayerOrder]) {
     let ascending: Vec<bool> = orders.iter().map(|order| order.ascending).collect();
     sort_rows(players, &ascending, |p, at| match orders[at].by {
-        PlayerSort::CurrentAbility => Some(SortKey::Number(p.current_ability.into())),
-        PlayerSort::PotentialAbility => Some(SortKey::Number(p.potential_ability.into())),
+        // One of 0 is kept from the user (see `realistic.rs`).
+        PlayerSort::CurrentAbility => (p.current_ability != 0).then(|| SortKey::Number(p.current_ability.into())),
+        PlayerSort::PotentialAbility => (p.potential_ability != 0).then(|| SortKey::Number(p.potential_ability.into())),
         PlayerSort::Age => p.age.map(|age| SortKey::Number(age.into())),
         PlayerSort::Name => Some(SortKey::Text(&p.name)),
         PlayerSort::Nation => p.nation.as_deref().map(SortKey::Text),
@@ -550,6 +611,12 @@ pub struct StaffFilter {
 }
 
 impl StaffFilter {
+    /// As [`PlayerFilter::cover`]; the abilities of staff are never kept back.
+    pub fn cover(&mut self, rules: &RealisticRules) {
+        cover_abilities(rules, false, &mut self.min_current_ability, self.max_current_ability);
+        cover_abilities(rules, rules.hides_potential(), &mut self.min_potential_ability, self.max_potential_ability);
+    }
+
     pub fn matches(&self, s: &StaffSummary) -> bool {
         among(self.uids.as_deref(), s.uid)
             && self.job.is_none_or(|job| s.job.is_some_and(|code| code == job || code == job + 1))
@@ -700,6 +767,50 @@ mod tests {
             colours: None,
             address: 0,
         }
+    }
+
+    /// Asked of covered rows, an ability matches by the range it is in, and one kept back matches nothing asked of it.
+    #[test]
+    fn abilities_kept_from_the_user_are_not_found_by() {
+        let rules = RealisticRules { on: true, hide_potential: false, ..RealisticRules::default() };
+        let players =
+            [("Known", 147, true), ("Weaker", 118, true), ("Unknown", 170, false)].map(|(name, ca, known)| {
+                let mut player = player(name, Some(20), ca, None, 1);
+                rules.cover_player(&mut player, known);
+                player
+            });
+        let found = |mut filter: PlayerFilter, rules: &RealisticRules| {
+            filter.cover(rules);
+            players.iter().filter(|p| filter.matches(p)).map(|p| p.name.as_str()).collect::<Vec<_>>()
+        };
+        let least = |ability| PlayerFilter { min_current_ability: Some(ability), ..Default::default() };
+        let most = |ability| PlayerFilter { max_current_ability: Some(ability), ..Default::default() };
+        // 155 is in the range of 147, which is as much as the user knows of him.
+        assert_eq!(found(least(155), &rules), ["Known"]);
+        assert!(found(least(160), &rules).is_empty());
+        assert_eq!(found(most(200), &rules), ["Known", "Weaker"]);
+        assert_eq!(found(most(130), &rules), ["Weaker"]);
+        assert_eq!(found(PlayerFilter { max_potential_ability: Some(139), ..Default::default() }, &rules), ["Weaker"]);
+        assert_eq!(found(PlayerFilter::default(), &rules).len(), 3);
+        // The rows as the game has them are asked just what the user asks.
+        let mut filter = least(155);
+        filter.cover(&RealisticRules::default());
+        assert_eq!(filter.min_current_ability, Some(155));
+
+        let mut rows: Vec<&PlayerSummary> = players.iter().collect();
+        sort_players(&mut rows, PlayerOrder { by: PlayerSort::CurrentAbility, ascending: true });
+        assert_eq!(rows.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["Weaker", "Known", "Unknown"]);
+
+        // Staff keep an ability of 0 as theirs; a potential that is hidden keeps to nothing.
+        let hidden = RealisticRules { hide_potential: true, ..rules };
+        let mut coach = staff("Coach", Some(50), 0, None, None);
+        hidden.cover_staff(&mut coach);
+        let matches = |mut filter: StaffFilter| {
+            filter.cover(&hidden);
+            filter.matches(&coach)
+        };
+        assert!(matches(StaffFilter { max_current_ability: Some(50), ..Default::default() }));
+        assert!(!matches(StaffFilter { max_potential_ability: Some(50), ..Default::default() }));
     }
 
     #[test]

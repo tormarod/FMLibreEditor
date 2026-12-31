@@ -191,15 +191,16 @@ interface ShownValueProps {
  * value like any other.
  */
 export function useShownValue(field: string | undefined): ShownValueProps {
-  const { saved, start } = useContext(ShownValuesContext);
+  const { saved, start, closed } = useContext(ShownValuesContext);
   if (field === undefined) {
     return { className: "" };
   }
-  const className = [start && "click-to-edit", saved.has(field) && "just-saved"].filter(Boolean).join(" ");
-  if (start === null) {
+  const click = closed.has(field) ? null : start;
+  const className = [click && "click-to-edit", saved.has(field) && "just-saved"].filter(Boolean).join(" ");
+  if (click === null) {
     return { className };
   }
-  return { className, ...startOnClick(() => start(field)) };
+  return { className, ...startOnClick(() => click(field)) };
 }
 
 /** The Edit button in the header of a profile. It stays while editing, pressed, and then ends the editing like Done. */

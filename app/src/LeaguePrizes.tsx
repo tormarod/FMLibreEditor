@@ -4,7 +4,7 @@
 // time a club's finances show them; after that it keeps them, with its own changes. A change is the league's, for
 // every club in it, and lasts the season: the game sets the next one up with its own amounts again.
 
-import { useContext, useEffect, useId, useState, type CSSProperties } from "react";
+import { useEffect, useId, useState, type CSSProperties } from "react";
 import { call } from "./api";
 import { toPounds, toShown } from "./currency";
 import { describeError, formatMoney, formatNumber } from "./format";
@@ -13,7 +13,7 @@ import { selectOnClick } from "./inputFocus";
 import { leaguePrizesText as text } from "./labels";
 import { GroupTitle, Fact } from "./ProfileParts";
 import type { CompetitionPrizes, LeaguePrizes, LeaguePrizesSet, PrizeInput, StagePrizes } from "./types";
-import { EditorContext } from "./useProfileEditing";
+import { useEditor } from "./useProfileEditing";
 
 /** The most the editor writes as one amount, in pounds (`MOST_PRIZE` in prize_money.rs). */
 const MOST_PRIZE = 200_000_000;
@@ -128,7 +128,7 @@ interface StageAmountsProps {
  * the amounts become inputs, in the chosen currency; Save writes the ones changed, for every club in the league.
  */
 function StageAmounts({ club, index, league, stage, several, onSaved }: StageAmountsProps) {
-  const { editable, onEdited } = useContext(EditorContext);
+  const { editable, onEdited } = useEditor("clubs");
   // What was typed, by the key of its amount; null while the amounts are only shown.
   const [draft, setDraft] = useState<Record<string, string> | null>(null);
   const [saving, setSaving] = useState(false);

@@ -115,9 +115,19 @@ before trusting them.
   `progress` smoke test, whose second record is one it dates back itself (50,417 players: a first record of 3.4 MB,
   a later one of a few hundred bytes where one player changed); not yet over weeks played in the game, nor on Steam
   or macOS. A member of staff's development, and a view of who gained the most across the whole game, are not done.
-- [ ] Edit packages: the changes of the history written to a file, and read into another save of the same database,
-  with a preview as a mass edit has (people found by UID and birth date, nations and cities by name), applied as one
-  batch.
+- [x] Edit packages (`packages.rs`): changes of the history, or a template's steps for a nation, a league or a club, or
+  a competition's squad rules, written to a file and read into another save of the same database, with a preview as a
+  mass edit has, applied as one batch and undone as one. People are found by UID and birth date: the game gives those
+  it makes UIDs that are someone else's in another career. Six scenarios come with the app (`scenarios.rs`), each made
+  to order for a place and an amount. Not in a package: moves, names, clauses, ties, and values that are addresses of
+  one save (a nationality, a city of birth), which are said to be left out.
+- [x] Automations (`automations.rs`): what the app does in a career by itself, on the days the user picks, for the own
+  first team or club, or any clubs, league or nation, with a history whose runs can be undone and a switch for each.
+  They run while the app is connected and the game stands still, and a day that went by is made up for once.
+- [x] Realistic career mode (`realistic.rs`): rules a career is played by, so that the game keeps its surprises.
+  Potentials, hidden attributes and personality hidden, abilities as ranges, only players the user's scouts know well
+  shown whole (`scout_reports.rs`, docs/recon/fm27-scout-reports.md), groups of changes closed, and a report of what the
+  editor changed.
 - [x] Spanish, and flags for the languages:
   - a menu in the masthead, under the flag of the language in use, lists each language with its flag;
   - the system's language is the default where the app has it, English otherwise;
@@ -450,6 +460,9 @@ changes many at once, and undo.
     injuries hang off, with his other absences; lifting takes them out of that list and keeps the others, as
     healing does with injuries. Checked on the Mac Steam build and both Windows builds, restored: see the
     [ban notes](recon/fm27-bans.md).
+  - [x] Recurring injuries (#457): shown under his injuries, and removed with undo. The game keeps up to three in the
+    player's own object. Checked in the game on Windows (Game Pass): removed, a week played, saved and loaded, they
+    stayed away. See the [injury notes](recon/fm27-injuries.md#recurring-injuries).
   - [x] Secondary nationalities and homegrown status: the nations and clubs a player was trained in, under the
     rule each meets (15-21, 0-21, ...). They are entries of the person's list of relations; the editor changes,
     removes and, where the list has room, adds them. Checked on the Mac Steam build against the game's eligibility
@@ -523,6 +536,9 @@ changes many at once, and undo.
     The competition bonuses (`+0x80`) are not named or edited yet.
   - [x] Keep a player from retiring (see Wave 2 above).
   - [x] Team cohesion and tactical familiarity (see Phase 6).
+  - [x] What the players did this season, in the player list, the profile's Statistics tab and Value for money: shown
+    only where the game's records name their players (see the
+    [season statistics notes](recon/fm27-season-stats.md)).
   - [ ] A competition's squad rules: how many foreign players a squad may register, how many goalkeepers, how many
     players in all. They are data the game keeps with the nation and makes its lists from, one for this season and
     one for the next; the probe's `rules` reads both and changes a rule in the list and in the record a save keeps

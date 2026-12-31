@@ -31,8 +31,9 @@ import {
   type StepDraft,
   type TemplateDraft,
 } from "./massDraft";
+import { STEP_GROUPS, useRealistic } from "./realistic";
 import { recipeName, stepText } from "./templateWords";
-import type { EditField, Entity, RecipeInfo, Template, TemplateListStep } from "./types";
+import type { ChangeGroup, EditField, Entity, RecipeInfo, Template, TemplateListStep } from "./types";
 
 // Start from ------------------------------------------------------------------------------------------------------------
 
@@ -111,9 +112,12 @@ export function StartFrom({ saved, offered, disabled, onPick }: StartFromProps) 
 
 // The form --------------------------------------------------------------------------------------------------------------
 
+/** Whether a mass edit may change `field`, and the realistic career mode does not close it. */
+export const isOffered = (field: EditField) => field.mass && !field.closed;
+
 /** A row for the first field no other row has; null when there is none left. */
 export function freshRow(fields: readonly EditField[], used: ReadonlySet<string>): StepDraft | null {
-  const free = fields.find((field) => field.mass && !used.has(field.key));
+  const free = fields.find((field) => isOffered(field) && !used.has(field.key));
   return free === undefined ? null : { id: newId(), target: free.key, kind: "set", text: "" };
 }
 
@@ -183,7 +187,7 @@ export function ChangesForm({ entity, fields, draft, onChange, children }: Chang
   // What a condition can look at: his age, which clubs have none of, and every value but the traits.
   const conditionGroups = groupFields(
     entity,
-    fields.filter((field) => field.mass),
+    fields.filter(isOffered),
   ).filter((group) => group.id !== "traits");
   const firstCondition = entity === "club" ? conditionGroups[0]?.fields[0]?.key : "age";
 
@@ -318,7 +322,7 @@ interface ValueInputProps {
 }
 
 /** A value's input, with the units around it; a date is set in a date input, anything else is a number. */
-function ValueInput({ field, kind, value, label, noteId, hover, range: given, onChange }: ValueInputProps) {
+export function ValueInput({ field, kind, value, label, noteId, hover, range: given, onChange }: ValueInputProps) {
   const date = field?.kind === "date" && kind !== "addYears";
   const range = given ?? (field ? inputRange(field, kind) : { min: 0, max: 0 });
   // As wide as the longest number it takes, a minus sign included.
@@ -383,6 +387,7 @@ interface OperationRowProps {
 function OperationRow(props: OperationRowProps) {
   const { entity, position, draft, byKey, fields, used, canRemove, onTarget, onKind, onText, onRemove } = props;
   const noteId = useId();
+  const { closed } = useRealistic();
   const remove = (
     <RemoveButton
       label={text.remove}
@@ -402,11 +407,19 @@ function OperationRow(props: OperationRowProps) {
   }
 
   const offered = (target: string) => target === draft.target || !used.has(target);
-  const wholeGroups = groupsOf(entity).filter((name) => offered(GROUP_TARGET + name));
-  const actions = actionsOf(entity).filter((name) => offered(ACTION_TARGET + name));
+  // A whole group of attributes is closed with the abilities, and what is done to a player with what it changes.
+  const open = (target: string, group: ChangeGroup) => target === draft.target || !closed.includes(group);
+  const wholeGroups = groupsOf(entity).filter((name) => {
+    const target = GROUP_TARGET + name;
+    return offered(target) && open(target, "abilities");
+  });
+  const actions = actionsOf(entity).filter((name) => {
+    const target = ACTION_TARGET + name;
+    return offered(target) && open(target, STEP_GROUPS[name]);
+  });
   const groups = groupFields(
     entity,
-    fields.filter((field) => field.key === draft.target || (field.mass && !used.has(field.key))),
+    fields.filter((field) => field.key === draft.target || (isOffered(field) && !used.has(field.key))),
   );
   const groupNames: Partial<Record<string, string>> = templateText.groups;
   const field = fieldOfTarget(entity, draft.target, byKey);

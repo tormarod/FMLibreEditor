@@ -190,10 +190,13 @@ export function useCellEditing<Row extends { uid: number }>(setup: CellSetup<Row
     setWaiting(next);
   };
 
-  /** The field `column` shows, when an input exists for it: a nation or a city is picked in the profile only. */
+  /**
+   * The field `column` shows, when an input exists for it: a nation or a city is picked in the profile only, and one
+   * the realistic career mode closes has none.
+   */
   const fieldOf = (column: CellColumn): EditField | undefined => {
     const field = column.field === undefined ? undefined : fields.get(column.field);
-    return field?.kind === "pointer" ? undefined : field;
+    return field?.kind === "pointer" || field?.closed ? undefined : field;
   };
   const editable = (column: CellColumn) => entity !== null && fieldOf(column) !== undefined;
 

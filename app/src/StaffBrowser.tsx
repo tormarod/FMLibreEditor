@@ -1,10 +1,11 @@
-import { memo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import {
   nextSortKeys,
   readSortKeys,
   sortName,
   STAFF_COLUMNS,
   STAFF_DEFAULT_COLUMNS,
+  staffColumns,
   useTableLayout,
   type LayoutKind,
 } from "./columns";
@@ -13,6 +14,7 @@ import { useKept } from "./kept";
 import { staffListText } from "./labels";
 import { ListBrowser, type ListRequest } from "./ListBrowser";
 import { MassEditButton } from "./MassEditDialog";
+import { useRealistic } from "./realistic";
 import { restored, useSnapshot } from "./restore";
 import { SavedFilterControls } from "./SavedFilterControls";
 import { readStaffOrder, STAFF_FILTERS } from "./savedFilters";
@@ -59,12 +61,17 @@ interface StaffBrowserProps {
 /** The staff table with the profile of the selected member of staff beside it. */
 function StaffBrowserView({ version, active, genderKnown, request }: StaffBrowserProps) {
   // The filters and the sort start as they were before the language was switched, if it was (see `restore.ts`).
-  const [fields, setFields] = useState(() => restored("staffFields", readStaffFields));
+  const [given, setFields] = useState(() => restored("staffFields", readStaffFields));
   // The sort keys, none until a head is clicked: no order is asked for, and the search answers with the human manager
   // first.
-  const [orders, setOrders] = useState<StaffOrder[]>(() => restored("staffOrders", readOrders));
-  useSnapshot("staffFields", () => fields);
-  useSnapshot("staffOrders", () => orders);
+  const [asked, setOrders] = useState<StaffOrder[]>(() => restored("staffOrders", readOrders));
+  useSnapshot("staffFields", () => given);
+  useSnapshot("staffOrders", () => asked);
+  // A realistic career may keep their potentials from the user: neither filtered nor sorted by then.
+  const { hidePotential, ranges } = useRealistic();
+  const columns = useMemo(() => staffColumns({ potential: !hidePotential, ranges }), [hidePotential, ranges]);
+  const fields = hidePotential ? { ...given, minPotentialAbility: "", maxPotentialAbility: "" } : given;
+  const orders = asked.filter(({ by }) => columns.some((column) => column.sort === by));
   // Where the layout cannot tell women from men, the bar offers no such choice, and a saved filter that made one is
   // taken without it.
   // Show keeps to the career's favourites or to the profiles it opened last: the list asks again when they change.
@@ -77,14 +84,14 @@ function StaffBrowserView({ version, active, genderKnown, request }: StaffBrowse
     const keys = orders.length > 0 ? orders : [DEFAULT_ORDER];
     setOrders(nextSortKeys(keys, by as StaffOrder["by"], add, FIRST_ASCENDING.has(by)));
   };
-  const layout = useTableLayout(LAYOUT_KEY, STAFF_COLUMNS, STAFF_DEFAULT_COLUMNS, LAYOUTS);
-  const asked = { filter, orders: orders.length > 0 ? orders : undefined };
+  const layout = useTableLayout(LAYOUT_KEY, STAFF_COLUMNS, STAFF_DEFAULT_COLUMNS, LAYOUTS, columns);
+  const args = { filter, orders: orders.length > 0 ? orders : undefined };
 
   return (
     <ListBrowser<StaffSummary>
       name="staff"
       command="search_staff"
-      requestArgs={asked}
+      requestArgs={args}
       request={request}
       version={version}
       active={active}
@@ -99,6 +106,7 @@ function StaffBrowserView({ version, active, genderKnown, request }: StaffBrowse
           onChange={setFields}
           active={filterCount}
           genderKnown={genderKnown}
+          potential={!hidePotential}
           actions={
             <SavedFilterControls
               kind={STAFF_FILTERS}
@@ -115,7 +123,7 @@ function StaffBrowserView({ version, active, genderKnown, request }: StaffBrowse
       }
       toolbarActions={(list) => (
         <>
-          <ExportButton entity="staff" list={list} args={asked} />
+          <ExportButton entity="staff" list={list} args={args} />
           <MassEditButton entity="staff" filters={{ staffFilter: filter }} list={list} />
         </>
       )}

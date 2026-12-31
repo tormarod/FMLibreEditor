@@ -7,6 +7,7 @@ import { toPounds } from "./currency";
 import { currencySymbol, describeError, formatNumber } from "./format";
 import { InfoTip } from "./InfoTip";
 import { positionLabel, scoutingText } from "./labels";
+import { useRealistic } from "./realistic";
 import { scoutingOpportunities } from "./scoutApi";
 import { FoundTable } from "./ScoutFoundTable";
 import type { CompareAsk, ReportAsk, ScoutPick } from "./ScoutParts";
@@ -92,19 +93,23 @@ export function ScoutOpportunities({
   hidden,
 }: Props) {
   const briefKey = JSON.stringify(brief);
+  // Who has a great future is told by his potential.
+  const { hidePotential } = useRealistic();
+  const kinds = hidePotential ? OPPORTUNITY_KINDS.filter((kind) => kind !== "wonderkid") : OPPORTUNITY_KINDS;
+  const asked = kinds.includes(brief.kind) ? brief.kind : DEFAULT_OPPORTUNITY_BRIEF.kind;
   const [limit, setLimit] = useState(PAGE);
   useEffect(() => setLimit(PAGE), [briefKey]);
   const request: OpportunityRequest = useMemo(() => {
     const fee = wholeNumber(brief.maxFee);
     return {
-      kind: brief.kind,
+      kind: asked,
       position: brief.position || null,
       maxAge: wholeNumber(brief.maxAge),
       maxFee: fee === null ? null : toPounds(Math.max(0, fee)),
       betterOnly: brief.betterOnly,
       limit,
     };
-  }, [brief, limit]);
+  }, [asked, brief, limit]);
   const requestKey = JSON.stringify(request);
 
   // Answers are kept for the data version they were read at, so going back to a list is at once.
@@ -163,14 +168,14 @@ export function ScoutOpportunities({
   const counts = new Map(result?.counts.map((c) => [c.kind, c]) ?? []);
   const starters = new Map<string, Fitting>(result?.starters.map((s) => [s.position, s]) ?? []);
   const starterAt = (position: string) => starters.get(position) ?? null;
-  const shownKind = result?.kind ?? brief.kind;
+  const shownKind = result?.kind ?? asked;
   const count = counts.get(shownKind);
   const more = result !== null && items.length >= limit && limit < MOST && (count?.more || (count?.count ?? 0) > limit);
 
   return (
     <div className="scout-opportunities" hidden={hidden}>
       <div className="scout-kinds" role="group" aria-label={text.kindsLabel}>
-        {OPPORTUNITY_KINDS.map((kind) => {
+        {kinds.map((kind) => {
           const c = counts.get(kind);
           return (
             <button
@@ -178,7 +183,7 @@ export function ScoutOpportunities({
               type="button"
               className="scout-kind"
               data-kind={kind}
-              aria-pressed={brief.kind === kind}
+              aria-pressed={asked === kind}
               onClick={() => onBrief({ kind })}
             >
               <span className="scout-kind-top">

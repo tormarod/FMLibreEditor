@@ -1,13 +1,15 @@
-import { memo, useMemo, useState } from "react";
+import { memo, useContext, useMemo, useState } from "react";
 import {
   nextSortKeys,
   PLAYER_COLUMNS,
   PLAYER_DEFAULT_COLUMNS,
-  PLAYER_LAYOUTS,
+  playerColumns,
+  playerLayouts,
   readSortKeys,
   sortName,
   useTableLayout,
   type LayoutKind,
+  type PlayerOffer,
 } from "./columns";
 import { ComparisonTray } from "./Comparison";
 import { ExportButton } from "./ExportDialog";
@@ -16,13 +18,15 @@ import { playerListText } from "./labels";
 import { ListBrowser, type ListRequest } from "./ListBrowser";
 import { MassEditButton } from "./MassEditDialog";
 import { MOST_MOVED, MoveSeveralDialog } from "./MoveSeveralDialog";
-import { countFilters, PlayerFilterBar, toPlayerFilter, type PlayerFilterFields } from "./PlayerFilters";
+import { countFilters, offeredFields, PlayerFilterBar, toPlayerFilter, type PlayerFilterFields } from "./PlayerFilters";
 import { PlayerProfile } from "./PlayerProfile";
+import { useRealistic } from "./realistic";
 import { restored, useSnapshot } from "./restore";
 import { SavedFilterControls } from "./SavedFilterControls";
-import { PLAYER_FILTERS, readFields, readOrder } from "./savedFilters";
+import { playerFilters, readFields, readOrder } from "./savedFilters";
 import type { PlayerOrder, PlayerSummary } from "./types";
 import type { Comparison } from "./useComparison";
+import { EditorContext } from "./useProfileEditing";
 import { wagePeriod } from "./wagePeriod";
 
 const text = playerListText;
@@ -36,8 +40,8 @@ const FIRST_ASCENDING: ReadonlySet<string> = new Set(["name", "nation", "club", 
 /** Where the layout of the list's columns is kept (see columns.tsx). */
 const LAYOUT_KEY = "fmlibre.table.players";
 
-/** Where the layouts the user saves under a name are kept, and the ready-made ones. */
-const LAYOUTS: LayoutKind = { storageKey: "fmlibre.layouts.players", ready: PLAYER_LAYOUTS };
+/** Where the layouts the user saves under a name are kept. */
+const LAYOUTS_KEY = "fmlibre.layouts.players";
 
 /** The sort keys from a stored value, e.g. after the language was switched. */
 const readOrders = (value: unknown) => readSortKeys(value, readOrder);
@@ -75,16 +79,28 @@ function PlayerBrowserView({
   request,
 }: PlayerBrowserProps) {
   // The filters and the sort start as they were before the language was switched, if it was (see `restore.ts`).
-  const [fields, setFields] = useState<PlayerFilterFields>(() => restored("playerFields", readFields));
+  const [given, setFields] = useState<PlayerFilterFields>(() => restored("playerFields", readFields));
   // The sort keys, none until a head is clicked: no order is asked for, and the search answers with the best current
   // ability first.
-  const [orders, setOrders] = useState<PlayerOrder[]>(() => restored("playerOrders", readOrders));
-  useSnapshot("playerFields", () => ({ ...fields, wagePeriod }));
-  useSnapshot("playerOrders", () => orders);
+  const [asked, setOrders] = useState<PlayerOrder[]>(() => restored("playerOrders", readOrders));
+  useSnapshot("playerFields", () => ({ ...given, wagePeriod }));
+  useSnapshot("playerOrders", () => asked);
 
   // The career's favourites and the profiles it opened last: the list asks again when they change while Show keeps to
   // one of them.
   const kept = useKept();
+  // What there is to filter by, to sort by and to show: not all of it is read in every version of the game, and a
+  // realistic career keeps some of it from the user. What was asked of the rest waits until it can be offered again.
+  const { readsSeasons: seasons, readsScouts: scouts } = useContext(EditorContext);
+  const { hidePotential, hideHidden, ranges } = useRealistic();
+  const offer = useMemo(
+    (): PlayerOffer => ({ seasons, scouts, potential: !hidePotential, hidden: !hideHidden, ranges }),
+    [seasons, scouts, hidePotential, hideHidden, ranges],
+  );
+  const columns = useMemo(() => playerColumns(offer), [offer]);
+  const layouts = useMemo((): LayoutKind => ({ storageKey: LAYOUTS_KEY, ready: playerLayouts(offer) }), [offer]);
+  const fields = offeredFields(given, offer);
+  const orders = asked.filter(({ by }) => columns.some((column) => column.sort === by));
   // Where the layout cannot tell women from men, or the game's players from the database's, the bar offers no such
   // choice, and a saved filter that made one is taken without it. The same for hiding a club when the user runs none.
   const filter = toPlayerFilter(
@@ -103,8 +119,8 @@ function PlayerBrowserView({
     const keys = orders.length > 0 ? orders : [DEFAULT_ORDER];
     setOrders(nextSortKeys(keys, by as PlayerOrder["by"], add, FIRST_ASCENDING.has(by)));
   };
-  const layout = useTableLayout(LAYOUT_KEY, PLAYER_COLUMNS, PLAYER_DEFAULT_COLUMNS, LAYOUTS);
-  const asked = { filter, orders: orders.length > 0 ? orders : undefined };
+  const layout = useTableLayout(LAYOUT_KEY, PLAYER_COLUMNS, PLAYER_DEFAULT_COLUMNS, layouts, columns);
+  const args = { filter, orders: orders.length > 0 ? orders : undefined };
   // The players picked that go to one club, while the dialog that moves them is up.
   const [moved, setMoved] = useState<{ uid: number; name: string }[] | null>(null);
   // Rows picked several at a time, and the menu of a row, which adds to the comparison too.
@@ -123,7 +139,7 @@ function PlayerBrowserView({
       <ListBrowser<PlayerSummary>
         name="players"
         command="search_players"
-        requestArgs={asked}
+        requestArgs={args}
         request={request}
         version={version}
         active={active}
@@ -140,9 +156,10 @@ function PlayerBrowserView({
             genderKnown={genderKnown}
             madeByGameKnown={madeByGameKnown}
             ownsClubs={ownsClubs}
+            offer={offer}
             actions={
               <SavedFilterControls
-                kind={PLAYER_FILTERS}
+                kind={playerFilters(offer.potential)}
                 fields={fields}
                 order={order}
                 filtered={filterCount > 0}
@@ -156,7 +173,7 @@ function PlayerBrowserView({
         }
         toolbarActions={(list) => (
           <>
-            <ExportButton entity="player" list={list} args={asked} />
+            <ExportButton entity="player" list={list} args={args} />
             <MassEditButton entity="player" filters={{ playerFilter: filter }} list={list} />
           </>
         )}

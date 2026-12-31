@@ -5,6 +5,7 @@
 import type { ReactNode } from "react";
 import { formatMoney, formatPercent, formatWage } from "./format";
 import { scoutingText as text, wagePerPeriodShort } from "./labels";
+import { abilityText } from "./realistic";
 import { ClubLine, FitBar, PlayerName, ProbabilityInfo, reasonText, RowActions, type RowHandlers, shortMoney, shortWage, signed } from "./ScoutParts";
 import { type FoundSort, nextOrder, type Ranked } from "./scoutSort";
 import { type ColumnOrder, SortHeader } from "./SortHeader";
@@ -85,7 +86,7 @@ export function FoundTable<T extends Suggestion>({
           {header("name", text.columns.player, "col-name")}
           {header("age", text.columns.age, "num")}
           {header("ca", text.columns.ca, "num")}
-          {header("pa", text.columns.pa, "num")}
+          {header("pa", text.columns.pa, "num col-potential")}
           {middle.map(extraHeader)}
           {header("fit", text.columns.fit)}
           {header("probability", text.columns.probability, "num scout-col-probability", <ProbabilityInfo />)}
@@ -108,8 +109,8 @@ export function FoundTable<T extends Suggestion>({
                 <PlayerName player={s.player} onOpen={onOpen} sub={<ClubLine player={s.player} owner={owner} />} />
               </td>
               <td className="num">{s.player.age ?? text.none}</td>
-              <td className="num scout-ca">{s.player.currentAbility}</td>
-              <td className="num muted">{s.player.potentialAbility}</td>
+              <td className="num scout-ca">{abilityText(s.player.currentAbility)}</td>
+              <td className="num muted col-potential">{abilityText(s.player.potentialAbility)}</td>
               {middle.map((column) => (
                 <td key={column.key} className={column.className}>
                   {column.cell(s)}

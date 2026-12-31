@@ -138,7 +138,9 @@ export const newId = () => ++lastId;
 
 /** A step the form cannot make: it is one line of text, which can only be removed. */
 export const isFixedStep = (step: TemplateStep | undefined): boolean =>
-  step !== undefined && !("do" in step) && (step.for !== undefined || "atLeastByAge" in step || "yearsAhead" in step);
+  step !== undefined &&
+  !("do" in step) &&
+  (step.for !== undefined || "atLeastByAge" in step || "yearsAhead" in step || "yearsOld" in step);
 
 export function targetOf(step: TemplateStep): string {
   if ("do" in step) {

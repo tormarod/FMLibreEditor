@@ -213,7 +213,8 @@ impl Session {
             })
             .collect();
 
-        let mut abilities: Vec<u16> = members.iter().map(|m| m.player.current_ability).collect();
+        // One of 0 is an ability the user is not shown (see `realistic.rs`).
+        let mut abilities: Vec<u16> = members.iter().map(|m| m.player.current_ability).filter(|&a| a > 0).collect();
         abilities.sort_unstable_by(|a, b| b.cmp(a));
         let best = &abilities[..abilities.len().min(11)];
         let level = if best.is_empty() {
@@ -243,7 +244,9 @@ impl Session {
                     })
                     .collect();
                 cover.sort_by(by_ability);
-                let weak = own.first().is_some_and(|best| best.player.current_ability + 15 < level);
+                let weak = own
+                    .first()
+                    .is_some_and(|best| best.player.current_ability > 0 && best.player.current_ability + 15 < level);
                 let ageing = !own.is_empty() && own.iter().all(|d| d.player.age.is_some_and(|age| age >= 31));
                 DepthLine {
                     key,
@@ -300,7 +303,7 @@ impl Session {
             if line.status == DepthStatus::Crowded && rank > line.target {
                 add("surplus", 3, Some(line.players.len() as i64));
             }
-            let below = ability + 25 < level && age >= 23;
+            let below = ability > 0 && ability + 25 < level && age >= 23;
             if below {
                 add("belowLevel", 3, Some(i64::from(ability)));
             }
@@ -317,6 +320,7 @@ impl Session {
             if let (Some(wage), Some(high)) = (wage, high_wage)
                 && wage >= high
                 && !first_choice
+                && ability > 0
                 && ability < level
             {
                 add("highWage", 2, Some(i64::from(wage)));

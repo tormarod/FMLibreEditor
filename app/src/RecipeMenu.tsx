@@ -39,12 +39,14 @@ import {
   fieldLabel,
   massEditText,
   profileText,
+  realisticText,
   recipeText as text,
   shapingText,
   templateText,
   valueChange,
 } from "./labels";
 import { undoFailureLines } from "./massDraft";
+import { isClosedStep, useRealistic } from "./realistic";
 import { TeamActionMenu, type MenuAction } from "./TeamActionMenu";
 import { conditionText, recipeName, recipeNote, STEP_FIELDS, templateLine, worded } from "./templateWords";
 import type {
@@ -189,17 +191,31 @@ export function RecipeMenu({ entity, uid, name, age = null, player }: RecipeMenu
         field === "age" &&
         (age === null || (atLeast !== undefined && age < atLeast) || (atMost !== undefined && age > atMost)),
     );
+  // What the realistic career mode closes is not written: a template of nothing else waits. A player copied or built is
+  // one whose abilities are set, and one built has a personality too.
+  const rules = useRealistic();
+  const closes = (...keys: string[]) => keys.some((key) => byKey.get(key)?.closed);
+  const copies = !closes("current_ability", "potential_ability");
+  const builds = copies && !closes("attribute.consistency", "personality.ambition");
   const item = (action: string, label: string, template: Template, note: string, section?: string) => {
     const unmet = tooOld(template);
+    const closed = template.steps.every((step) => isClosedStep(step, byKey, rules));
     return {
       action,
       label,
-      title: unmet ? conditionText(unmet, entity, byKey) : note,
-      waiting: unmet !== undefined,
+      title: closed ? realisticText.closed : unmet ? conditionText(unmet, entity, byKey) : note,
+      waiting: closed || unmet !== undefined,
       dialog: true,
       section,
     };
   };
+  const shapes = (action: string, label: string, note: string, open: boolean) => ({
+    action,
+    label,
+    title: open ? note : realisticText.closed,
+    waiting: !open,
+    dialog: true,
+  });
   const noteOf = (template: Template) => {
     const line = templateLine(template, byKey);
     return line.length > NOTE_LENGTH ? `${line.slice(0, NOTE_LENGTH - 1)}…` : line;
@@ -209,8 +225,8 @@ export function RecipeMenu({ entity, uid, name, age = null, player }: RecipeMenu
     ...listed.map((recipe) => item(recipe.key, recipeName(recipe.key), recipe.template, recipeNote(recipe.key))),
     ...(player && listed.length > 0
       ? [
-          { action: COPY_KEY, label: shapingText.copyMenu, title: shapingText.copyNote, waiting: false, dialog: true },
-          { action: BUILD_KEY, label: shapingText.buildMenu, title: shapingText.buildNote, waiting: false, dialog: true },
+          shapes(COPY_KEY, shapingText.copyMenu, shapingText.copyNote, copies),
+          shapes(BUILD_KEY, shapingText.buildMenu, shapingText.buildNote, builds),
         ]
       : []),
     // The user's templates last, under their own heading; their keys cannot be a recipe's.
@@ -242,10 +258,9 @@ export function RecipeMenu({ entity, uid, name, age = null, player }: RecipeMenu
       button: () => button.current,
       keys:
         open === null && shaping === null
-          ? [
-              ...listed.filter((recipe) => !tooOld(recipe.template)).map((recipe) => recipe.key),
-              ...(player && listed.length > 0 ? [COPY_KEY, BUILD_KEY] : []),
-            ]
+          ? actions
+              .filter(({ action, waiting }) => !waiting && action !== EDIT_KEY && !action.startsWith(TEMPLATE_KEY))
+              .map(({ action }) => action)
           : [],
       open: pick,
     };

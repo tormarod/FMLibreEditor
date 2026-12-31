@@ -68,10 +68,9 @@ pub struct ClubSummary {
     pub address: u64,
 }
 
-#[cfg(all(test, windows))]
+#[cfg(test)]
 impl ClubSummary {
-    /// A summary for tests: `uid` and `name` as given, and nothing else known (see `PlayerSummary::test`). The
-    /// tests that take one work on memory of their own, which only Windows lets them.
+    /// A summary for tests: `uid` and `name` as given, and nothing else known (see `PlayerSummary::test`).
     pub(crate) fn test(uid: u32, name: &str) -> Self {
         Self {
             uid,

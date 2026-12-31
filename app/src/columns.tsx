@@ -29,15 +29,28 @@ import { Ability } from "./Ability";
 import { PLAYER_ATTRIBUTES, STAFF_ATTRIBUTES } from "./AttributeFilters";
 import { formatDate, formatMoney, formatWage } from "./format";
 import { strings } from "./i18n";
-import { fieldLabel, jobLabel, playerListText, positionLabel, profileText, staffListText, wageLabel } from "./labels";
+import {
+  fieldLabel,
+  jobLabel,
+  playerListText,
+  positionLabel,
+  profileText,
+  scoutsText,
+  seasonText,
+  staffListText,
+  wageLabel,
+} from "./labels";
 import { ClubLogo, NationFlag, PICTURE_SIZE, WithPicture } from "./Picture";
-import { GOALKEEPING } from "./playerAttributes";
-import { POSITION_ORDER } from "./PlayerFilters";
+import { GOALKEEPING, HIDDEN } from "./playerAttributes";
+import { type FilterOffer, POSITION_ORDER } from "./PlayerFilters";
 import { LOWER_IS_BETTER, tierClass } from "./ProfileParts";
 import { isRecord } from "./restore";
 import { cleanName, MAX_NAME_LENGTH, MAX_SAVED, sameName } from "./savedFilters";
+import { fitBand } from "./ScoutParts";
+import { ScoutGrade, ScoutKnowledge, type ScoutsPart, ScoutStars } from "./scoutReports";
+import { STAT_LISTS, statFigure, statHead, statLabel } from "./seasonStats";
 import { employerOf, HumanBadge } from "./StaffProfile";
-import type { FmDate, PlayerSummary, StaffSummary } from "./types";
+import type { FmDate, PlayerSummary, ScoutsView, StaffSummary } from "./types";
 
 const text = strings.tableColumns;
 const savedText = playerListText.filters.saved;
@@ -83,10 +96,16 @@ const NAME = "name";
 /** The narrowest a column can be made, in pixels. */
 export const MIN_WIDTH = 48;
 
+/** How wide a column of abilities is while they are shown as ranges, in pixels. */
+const RANGE_WIDTH = 84;
+
 /** What the head's last cell, the one with the columns menu, keeps at least in a list the user has arranged. */
 const MENU_WIDTH = 40;
 
-/** The layout the user made of a list: the ids of the columns shown, in order, and the widths the user gave. */
+/**
+ * The layout the user made of a list: the ids of the columns shown, in order, and the widths the user gave. A column
+ * the list cannot offer now stays in it, and comes back to its place.
+ */
 interface Arranged {
   columns: readonly string[];
   widths: Readonly<Record<string, number>>;
@@ -193,6 +212,8 @@ export interface ReadyLayout {
   /** Its name in the Layout select. */
   name: string;
   columns: readonly string[];
+  /** The widths it gives columns that would not all fit at their own. */
+  widths?: Readonly<Record<string, number>>;
   orders: readonly SortKey[];
 }
 
@@ -304,22 +325,24 @@ export interface TableLayout<Row> {
 }
 
 /**
- * The layout of the list whose layout is kept under `storageKey`: its columns `all`, of which `defaults` are shown
- * until the user changes anything, and the layouts of `kind` it can be given whole.
+ * The layout of the list whose layout is kept under `storageKey`: of its columns `known`, those it can offer now are
+ * `all`; `defaults` are shown until the user changes anything, and the layouts of `kind` are those it can be given
+ * whole.
  */
 export function useTableLayout<Row>(
   storageKey: string,
-  all: readonly ListColumn<Row>[],
+  known: readonly ListColumn<Row>[],
   defaults: readonly string[],
   kind: LayoutKind,
+  all: readonly ListColumn<Row>[] = known,
 ): TableLayout<Row> {
   const byId = useMemo(() => new Map(all.map((column) => [column.id, column])), [all]);
-  const [arranged, setArranged] = useState(() => readArranged(storageKey, new Set(byId.keys())));
+  const [arranged, setArranged] = useState(() => readArranged(storageKey, new Set(known.map(({ id }) => id))));
   const [saved, setSaved] = useState(() =>
     readLayouts(
       kind.storageKey,
-      new Set(byId.keys()),
-      new Set(all.flatMap((column) => (column.sort === undefined ? [] : [column.sort]))),
+      new Set(known.map(({ id }) => id)),
+      new Set(known.flatMap((column) => (column.sort === undefined ? [] : [column.sort]))),
     ),
   );
   // The layout as last changed, for a change made before the window has drawn the one before it.
@@ -332,6 +355,7 @@ export function useTableLayout<Row>(
     }
   };
   const now = (): Arranged => latest.current ?? { columns: defaults, widths: {} };
+  const offered = (ids: readonly string[]) => ids.filter((id) => byId.has(id));
   const changeSaved = (next: LayoutChoice[]) => {
     setSaved(next);
     saveLayouts(kind.storageKey, next);
@@ -347,12 +371,12 @@ export function useTableLayout<Row>(
         (layout): LayoutChoice => ({
           value: `ready:${layout.key}`,
           name: layout.name,
-          columns: [NAME, ...layout.columns.filter((id) => id !== NAME && byId.has(id))],
-          widths: {},
+          columns: [NAME, ...layout.columns.filter((id) => id !== NAME)],
+          widths: layout.widths ?? {},
           orders: layout.orders,
         }),
       ),
-    [kind.ready, byId],
+    [kind.ready],
   );
 
   const ids = arranged?.columns ?? defaults;
@@ -370,14 +394,15 @@ export function useTableLayout<Row>(
     tableWidth: shown.reduce((sum, column) => sum + widthOf(column), MENU_WIDTH),
     move: (id, to) => {
       const { columns, widths } = now();
-      const from = columns.indexOf(id);
-      if (from <= 0) {
+      const before = offered(columns);
+      if (before.indexOf(id) <= 0) {
         return;
       }
+      // The place it goes to is told by the column after it: those not offered now stand among the others too.
+      const next = before.slice(Math.max(1, to)).find((other) => other !== id);
       const moved = columns.filter((other) => other !== id);
-      const at = Math.min(moved.length, Math.max(1, to > from ? to - 1 : to));
-      moved.splice(at, 0, id);
-      if (moved.some((other, index) => other !== columns[index])) {
+      moved.splice(next === undefined ? moved.length : moved.indexOf(next), 0, id);
+      if (offered(moved).some((other, index) => other !== before[index])) {
         change({ columns: moved, widths });
       }
     },
@@ -407,11 +432,11 @@ export function useTableLayout<Row>(
     ready,
     saved,
     showing: (choice) => {
-      const shownIds = shown.map((column) => column.id);
+      const its = offered(choice.columns);
       const widthIds = Object.keys(widths);
       return (
-        shownIds.length === choice.columns.length &&
-        shownIds.every((id, at) => id === choice.columns[at]) &&
+        shown.length === its.length &&
+        shown.every(({ id }, at) => id === its[at]) &&
         widthIds.length === Object.keys(choice.widths).length &&
         widthIds.every((id) => widths[id] === choice.widths[id])
       );
@@ -428,7 +453,7 @@ export function useTableLayout<Row>(
       const layout: LayoutChoice = {
         value: `saved:${kept}`,
         name: kept,
-        columns: shown.map((column) => column.id),
+        columns: [...ids],
         widths: { ...widths },
         orders: orders.map((key) => ({ by: key.by, ascending: key.ascending })),
       };
@@ -1122,6 +1147,42 @@ function ratingColumn<Row>(id: string, label: string, name: string, group: strin
 
 const general = text.general;
 
+/** The width of a letter of a head, in capitals as it is shown: the thin ones take less, the wide ones more. */
+const letterWidth = (letter: string) =>
+  letter > "\u2e80" ? 11.5 : /[Iİ.,/ ':()-]/u.test(letter) ? 4.6 : /[MWЖШЩЮФЫМ]/u.test(letter) ? 10.6 : 7.9;
+
+/** Wide enough for a head's words, its arrow and the room beside them. */
+const headWidth = (words: string) => {
+  const letters = [...words.toLocaleUpperCase()].reduce((sum, letter) => sum + letterWidth(letter), 0);
+  return Math.min(180, Math.max(62, Math.round(45 + letters)));
+};
+
+/** Room for five stars. */
+const STARS_WIDTH = 104;
+
+/** A column of what the scouts make of a player, which `show` draws of their report. */
+function scoutsColumn(part: ScoutsPart, show: (view: ScoutsView) => ReactNode, numeric = false) {
+  const label = scoutsText.heads[part];
+  return sorted<PlayerSummary>(
+    {
+      id: `scouts.${part}`,
+      label,
+      name: scoutsText.names[part],
+      group: scoutsText.heading,
+      width: numeric ? headWidth(label) : Math.max(STARS_WIDTH, headWidth(label)),
+      numeric,
+      sort: `scouts.${part}`,
+      className: "col-scouts",
+      cell: ({ scouted }) => (
+        <td className={numeric ? "num col-scouts" : "col-scouts"}>
+          {scouted ? show(scouted) : <span className="muted">{none}</span>}
+        </td>
+      ),
+    },
+    players.sortBy,
+  );
+}
+
 /** Every column the player list can have, as the columns menu offers them. */
 export const PLAYER_COLUMNS: readonly ListColumn<PlayerSummary>[] = [
   sorted<PlayerSummary>(
@@ -1147,7 +1208,7 @@ export const PLAYER_COLUMNS: readonly ListColumn<PlayerSummary>[] = [
       label: players.columns.age,
       title: players.sortBy(players.sortNames.age),
       group: general,
-      width: 56,
+      width: headWidth(players.columns.age),
       numeric: true,
       sort: "age",
       cell: (p) => <td className="num col-age">{p.age ?? none}</td>,
@@ -1262,7 +1323,7 @@ export const PLAYER_COLUMNS: readonly ListColumn<PlayerSummary>[] = [
       label: players.columns.value,
       title: players.sortBy(players.sortNames.value),
       group: general,
-      width: 96,
+      width: 112,
       numeric: true,
       sort: "value",
       cell: (p) => (
@@ -1356,7 +1417,84 @@ export const PLAYER_COLUMNS: readonly ListColumn<PlayerSummary>[] = [
       players.sortBy,
     ),
   ),
+  // What the user's scouts make of him, as the game shows it. A player they have no report on has none of it.
+  scoutsColumn("ability", (view) => <ScoutStars stars={view.ability} />),
+  scoutsColumn("potential", (view) => <ScoutStars stars={view.potential} />),
+  scoutsColumn("recommendation", (view) => <ScoutGrade view={view} />, true),
+  scoutsColumn("knowledge", (view) => <ScoutKnowledge view={view} />, true),
+  // What he did this season: `extra` has the figures in hundredths, and how he plays as his place among a hundred.
+  sorted<PlayerSummary>(
+    {
+      id: "season.performance",
+      label: seasonText.places.performance,
+      title: `${seasonText.how.note}\n${players.sortBy(seasonText.places.performance)}`,
+      group: STAT_LISTS[0].label,
+      width: headWidth(seasonText.places.performance),
+      numeric: true,
+      extra: true,
+      sort: "season.performance",
+      className: "col-extra",
+      cell: (_, extra) =>
+        extraCell(extra["season.performance"], (place) => <span className={`value tier-${fitBand(place)}`}>{place}</span>),
+    },
+    players.sortBy,
+  ),
+  ...STAT_LISTS.flatMap(({ label: group, keys }) =>
+    keys.map((key) =>
+      sorted<PlayerSummary>(
+        {
+          id: `season.${key}`,
+          label: statHead(key),
+          name: statLabel(key),
+          group,
+          width: headWidth(statHead(key)),
+          numeric: true,
+          extra: true,
+          sort: `season.${key}`,
+          className: "col-extra",
+          cell: (_, extra) => extraCell(extra[`season.${key}`], (hundredths) => statFigure(key, hundredths / 100)),
+        },
+        players.sortBy,
+      ),
+    ),
+  ),
 ];
+
+/**
+ * What the player list can offer now: what is read of this version of the game, and what the realistic career mode does
+ * not hide.
+ */
+export interface PlayerOffer extends FilterOffer {
+  /** Whether abilities are ranges, which need more room. */
+  ranges: boolean;
+}
+
+const HIDDEN_COLUMNS: ReadonlySet<string> = new Set(HIDDEN.map((key) => `attribute.${key}`));
+
+/** Whether the list has the column `id` to offer. */
+function isOffered(offer: PlayerOffer, id: string): boolean {
+  if (id.startsWith("season.")) {
+    return offer.seasons;
+  }
+  if (id.startsWith("scouts.")) {
+    return offer.scouts;
+  }
+  return id === "potentialAbility" ? offer.potential : offer.hidden || !HIDDEN_COLUMNS.has(id);
+}
+
+/** The abilities' columns, wide enough for what they show. */
+const withRoom = <Row,>(column: ListColumn<Row>, ranges: boolean): ListColumn<Row> =>
+  ranges && (column.id === "currentAbility" || column.id === "potentialAbility")
+    ? { ...column, width: RANGE_WIDTH }
+    : column;
+
+/** The columns the player list has to offer now. */
+export const playerColumns = (offer: PlayerOffer): readonly ListColumn<PlayerSummary>[] =>
+  PLAYER_COLUMNS.filter(({ id }) => isOffered(offer, id)).map((column) => withRoom(column, offer.ranges));
+
+/** The columns the staff list has to offer now. */
+export const staffColumns = ({ potential, ranges }: Pick<PlayerOffer, "potential" | "ranges">) =>
+  STAFF_COLUMNS.filter(({ id }) => potential || id !== "potentialAbility").map((column) => withRoom(column, ranges));
 
 /** The player list's own columns, shown until the user changes the layout. */
 export const PLAYER_DEFAULT_COLUMNS: readonly string[] = [
@@ -1381,11 +1519,13 @@ const by = (sort: string, ascending = false): SortKey => ({ by: sort, ascending 
 
 /**
  * The ready-made layouts of the player list, which the Layout select offers after its own. Each only sets the columns
- * and the sort keys: it filters nothing, which the filter bar beside it does.
+ * and the sort keys: it filters nothing, which the filter bar beside it does. One that is about something the list may
+ * not have to offer `needs` it.
  */
-export const PLAYER_LAYOUTS: readonly ReadyLayout[] = [
+const PLAYER_LAYOUTS: readonly (ReadyLayout & { needs?: keyof PlayerOffer })[] = [
   {
     key: "wonderkids",
+    needs: "potential",
     name: text.ready.wonderkids,
     columns: [
       "age",
@@ -1407,6 +1547,7 @@ export const PLAYER_LAYOUTS: readonly ReadyLayout[] = [
   },
   {
     key: "hidden",
+    needs: "hidden",
     name: text.ready.hidden,
     columns: [
       "age",
@@ -1449,7 +1590,38 @@ export const PLAYER_LAYOUTS: readonly ReadyLayout[] = [
     ],
     orders: [by("attribute.pace"), by("attribute.acceleration")],
   },
+  {
+    key: "scouts",
+    needs: "scouts",
+    name: scoutsText.heading,
+    columns: [
+      "age",
+      "positions",
+      "club",
+      "value",
+      ...["ability", "potential", "recommendation", "knowledge"].map((part) => `scouts.${part}`),
+    ],
+    widths: { name: 196, club: 160 },
+    orders: [by("scouts.recommendation")],
+  },
+  {
+    key: "season",
+    needs: "seasons",
+    name: seasonText.title,
+    columns: [
+      "positions",
+      "club",
+      ...["performance", "rating", "appearances", "goals", "assists", "xg", "xa"].map((key) => `season.${key}`),
+      "value",
+    ],
+    widths: { name: 196, club: 160 },
+    orders: [by("season.performance")],
+  },
 ];
+
+/** Those of what the list has to offer now. */
+export const playerLayouts = (offer: PlayerOffer): readonly ReadyLayout[] =>
+  PLAYER_LAYOUTS.filter(({ needs }) => needs === undefined || offer[needs]);
 
 /** Every column the staff list can have, as the columns menu offers them. */
 export const STAFF_COLUMNS: readonly ListColumn<StaffSummary>[] = [
@@ -1479,7 +1651,7 @@ export const STAFF_COLUMNS: readonly ListColumn<StaffSummary>[] = [
       label: staffText.columns.age,
       title: staffText.sortBy(staffText.sortNames.age),
       group: general,
-      width: 56,
+      width: headWidth(staffText.columns.age),
       numeric: true,
       sort: "age",
       cell: (s) => <td className="num col-age">{s.age ?? none}</td>,

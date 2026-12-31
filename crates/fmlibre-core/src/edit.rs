@@ -48,6 +48,17 @@ impl fmt::Display for Entity {
     }
 }
 
+/// What a value is written for: what may stop it goes by that.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Writing {
+    /// The user's own change: every check, and the rules of the realistic career mode.
+    New,
+    /// What follows from a change already allowed: every check.
+    Following,
+    /// The game's own value put back: only what would harm the game stops it.
+    Restoring,
+}
+
 /// How a value is stored.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -1295,7 +1306,7 @@ impl Session {
     /// plausible. If the value read back differs, the old bytes are written back before
     /// the error is returned.
     pub fn write_field(&self, target: &Target, field: &Field, value: i64) -> Result<Change, EditError> {
-        self.write(target, field, value, None, false)
+        self.write(target, field, value, None, Writing::New)
     }
 
     /// Like [`Session::write_field`], but only while the game still holds `expected`:
@@ -1307,7 +1318,20 @@ impl Session {
         expected: i64,
         value: i64,
     ) -> Result<Change, EditError> {
-        self.write(target, field, value, Some(expected), false)
+        self.write(target, field, value, Some(expected), Writing::New)
+    }
+
+    /// As [`Session::write_field_if`], for a value that follows from something already done or allowed: the fee of a
+    /// transfer, or what an undo puts back. The rules of the realistic career mode do not stop it; every check of the
+    /// game does.
+    pub fn write_field_after(
+        &self,
+        target: &Target,
+        field: &Field,
+        expected: i64,
+        value: i64,
+    ) -> Result<Change, EditError> {
+        self.write(target, field, value, Some(expected), Writing::Following)
     }
 
     /// Makes the contract of `target`, a player or a member of staff, run `years` longer (1 to [`MOST_YEARS`]): the day
@@ -1329,7 +1353,7 @@ impl Session {
         self.write_field_if(target, &field, old, new)
     }
 
-    /// Writes `value`. A value being restored (`restoring`) was the game's own, so it only
+    /// Writes `value`. A value being restored was the game's own, so it only
     /// has to be plausible, not in the range the editor writes: a potential ability the
     /// database left negative goes back as it was. A squad number goes back only while no
     /// other player of the team wears it, as one being written does not: a team-mate may have
@@ -1340,11 +1364,17 @@ impl Session {
         field: &Field,
         value: i64,
         expected: Option<i64>,
-        restoring: bool,
+        writing: Writing,
     ) -> Result<Change, EditError> {
+        let restoring = writing == Writing::Restoring;
         // Putting back what was there needs neither the lock nor the range (but see the squad number below); anything
         // else only where the checks allow it.
-        if !restoring && let Some(lock) = self.field_lock(field) {
+        let lock = match writing {
+            Writing::New => self.field_lock(field),
+            Writing::Following => self.check_lock(field),
+            Writing::Restoring => None,
+        };
+        if let Some(lock) = lock {
             return Err(EditError::Locked { field: field.key.clone(), lock });
         }
         let allowed = if restoring { field.is_plausible(value) } else { field.takes(value) };
@@ -1535,7 +1565,7 @@ impl Session {
     /// Undoes `change`, provided the game still holds the value it wrote.
     pub fn revert(&self, target: &Target, change: &Change) -> Result<Change, EditError> {
         let field = self.field(target.entity, &change.field)?;
-        self.write(target, &field, change.old, Some(change.new), true)
+        self.write(target, &field, change.old, Some(change.new), Writing::Restoring)
     }
 
     fn check_target(&self, target: &Target, field: &Field) -> Result<(), EditError> {

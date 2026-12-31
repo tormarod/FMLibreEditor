@@ -62,6 +62,9 @@ export function stepText(step: TemplateStep, entity: EditEntity, fields: Fields)
   if ("addYears" in step) {
     return text.words.addYears(subject, step.addYears);
   }
+  if ("yearsOld" in step) {
+    return text.words.yearsOld(subject, step.yearsOld);
+  }
   return text.words.yearsAhead(subject, step.yearsAhead);
 }
 
@@ -79,7 +82,7 @@ export function conditionText(condition: TemplateCondition, entity: EditEntity, 
 }
 
 /** A template's conditions and changes in words, one after another. */
-export function templateLine(template: Template, fields: Fields): string {
+export function templateLine(template: Omit<Template, "name">, fields: Fields): string {
   return [
     ...(template.only ?? []).map((condition) => conditionText(condition, template.entity, fields)),
     ...template.steps.map((step) => stepText(step, template.entity, fields)),

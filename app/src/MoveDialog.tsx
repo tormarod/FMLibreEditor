@@ -77,6 +77,7 @@ import {
 import { ReputationMeter } from "./ProfileParts";
 import { clauseLines, judgeClauses, NO_CLAUSES, type ClausesDraft } from "./transferClauses";
 import { MoreTerms, ShareTerms, useTransferCompetitions } from "./ClausesForm";
+import { abilityText } from "./realistic";
 import type {
   ArrangedPreview,
   ClubPage,
@@ -225,7 +226,7 @@ const planKey = (
 const makerLabel = (row: RoomMaker) =>
   [
     row.name,
-    `${profileText.currentAbilityShort} ${row.currentAbility}`,
+    `${profileText.currentAbilityShort} ${abilityText(row.currentAbility)}`,
     row.injured && text.injuredTag,
     row.captain && text.captainTag,
   ]

@@ -21,7 +21,7 @@ import {
   profileTabsText,
   profileText,
   progressText,
-  scoutingText,
+  realisticText,
   wageLabel,
   type AttributeKey,
 } from "./labels";
@@ -36,10 +36,11 @@ import { PermanentDialog } from "./PermanentDialog";
 import { RecommendedAbility } from "./RecommendedAbility";
 import { AbilityTrend, changeTitle, ProgressTab, useProgressPart, type ProgressPart } from "./PlayerProgress";
 import { attributeChanges, DEFAULT_RANGE, referenceOf, type Change } from "./progress";
+import { SeasonTab } from "./PlayerSeason";
 import { RecallDialog } from "./RecallDialog";
 import { renameLabel, renameNote, useRenameDialog } from "./NamesDialog";
 import { releaseLabel, releaseNote, useReleaseDialog } from "./ReleaseDialog";
-import { roleFit } from "./scoutApi";
+import { phaseName, PHASES, RoleLine, useRoleMarks } from "./RoleMarks";
 import { roleName } from "./ScoutParts";
 import { InternationalPlan, JobsGroup, PeopleGroup } from "./PeopleGroup";
 import { PromiseList } from "./PromiseList";
@@ -61,10 +62,13 @@ import {
   RatingGroup,
   type RatingRow,
   ReputationBars,
+  type RoleMark,
   tierClass,
   useProfileDetails,
   WageFact,
 } from "./ProfileParts";
+import { isUnscouted, useRealistic } from "./realistic";
+import { ScoutLine } from "./scoutReports";
 import type {
   RuleRow,
   ApplyReport,
@@ -73,14 +77,13 @@ import type {
   FmDate,
   Line,
   LoanDetails,
-  Phase,
   PlayerDetails,
   PlayerProgress,
   PlayerSummary,
   RoleFit,
 } from "./types";
 import { ComparisonContext, type Comparison } from "./useComparison";
-import { EditorContext, useEditableField, useEditSession, useProfileEditing } from "./useProfileEditing";
+import { useEditableField, useEditor, useEditSession, useProfileEditing } from "./useProfileEditing";
 
 interface PlayerProfileProps {
   /** The row that was picked; its fields fill the header while the full profile loads. */
@@ -131,14 +134,26 @@ export function PlayerDialog({ player, version, onClose, future }: Omit<PlayerPr
 }
 
 /**
- * The tabs of the profile: a digest, his attributes, his positions, his contract, his health, the rest of what he is,
- * how he developed, and what the editor wrote for him.
+ * The tabs of the profile: a digest, his attributes, his positions, what he did this season, his contract, his health,
+ * the rest of what he is, how he developed, and what the editor wrote for him.
  */
-type PlayerTab = "overview" | "attributes" | "tactics" | "contract" | "health" | "personal" | "progress" | "history";
+type PlayerTab =
+  | "overview"
+  | "attributes"
+  | "tactics"
+  | "season"
+  | "contract"
+  | "health"
+  | "personal"
+  | "progress"
+  | "history";
 
 const TABS: readonly PlayerTab[] = [
-  "overview", "attributes", "tactics", "contract", "health", "personal", "progress", "history",
+  "overview", "attributes", "tactics", "season", "contract", "health", "personal", "progress", "history",
 ];
+
+/** Those of a game whose season cannot be read. */
+const TABS_WITHOUT_SEASON = TABS.filter((tab) => tab !== "season");
 
 /**
  * The tab the profile last shown was on, beside the player list and as a dialog: the next player opens on it too, as
@@ -188,7 +203,12 @@ export function PlayerProfile({ player, version, onClose, comparison, modal, fut
   const release = useReleaseDialog("player", menuButton);
   const base = useId();
   const where = modal ? "dialog" : "list";
-  const [tab, setTab] = useState<PlayerTab>(future ? "progress" : lastTab[where]);
+  const contracts = useEditor("contracts");
+  const personal = useEditor("personal");
+  const { readsSeasons } = contracts;
+  const tabs = readsSeasons ? TABS : TABS_WITHOUT_SEASON;
+  const [picked, setTab] = useState<PlayerTab>(future ? "progress" : lastTab[where]);
+  const tab = tabs.includes(picked) ? picked : "overview";
   const [part, setPart] = useProgressPart(future);
   const select = (next: PlayerTab) => {
     lastTab[where] = next;
@@ -260,7 +280,7 @@ export function PlayerProfile({ player, version, onClose, comparison, modal, fut
       tabs={
         details ? (
           <ProfileTabs
-            tabs={TABS}
+            tabs={tabs}
             tab={tab}
             base={base}
             label={progressText.tabsLabel}
@@ -301,18 +321,24 @@ export function PlayerProfile({ player, version, onClose, comparison, modal, fut
               {
                 action: "transfer",
                 label: moveLabel(),
-                title: moveNote("player", info.club),
-                waiting: details === undefined,
+                title: contracts.editable ? moveNote("player", info.club) : contracts.readOnlyNote,
+                waiting: !contracts.editable || details === undefined,
                 dialog: true,
               },
-              { action: "rename", label: renameLabel(), title: renameNote(), waiting: false, dialog: true },
+              {
+                action: "rename",
+                label: renameLabel(),
+                title: personal.editable ? renameNote() : personal.readOnlyNote,
+                waiting: !personal.editable,
+                dialog: true,
+              },
               ...(info.club !== null
                 ? [
                     {
                       action: "release",
                       label: releaseLabel(),
-                      title: releaseNote("player"),
-                      waiting: false,
+                      title: contracts.editable ? releaseNote("player") : contracts.readOnlyNote,
+                      waiting: !contracts.editable,
                       dialog: true,
                       rule: true,
                       danger: true,
@@ -356,7 +382,7 @@ interface PlayerPanelsProps {
   progress: Loaded<PlayerProgress> | null;
   version: number;
   ids: (tab: PlayerTab) => PanelIds;
-  /** Whether a tab has been on show: Development and History are filled the first time they are opened. */
+  /** Whether a tab has been on show: Statistics, Development and History are filled the first time they are opened. */
   seen: (tab: PlayerTab) => boolean;
   /** What the Development tab shows: how he developed, or what he may become. */
   part: ProgressPart;
@@ -366,36 +392,48 @@ interface PlayerPanelsProps {
 /** The panels of the tabs, all in the page; the ones of the tabs not on show are hidden. */
 function PlayerPanels({ details, progress, version, ids, seen, part, onPart }: PlayerPanelsProps) {
   const goalkeeper = isGoalkeeper(details);
+  // What the realistic career mode covers is not there: all the scouts could tell, or the hidden attributes.
+  const rules = useRealistic();
+  const { hideHidden } = rules;
+  const unscouted = isUnscouted(details, rules);
   const records = progress?.details;
   const moved = records ? attributeChanges(records, referenceOf(records, DEFAULT_RANGE)) : NO_CHANGES;
-  const attributeRows = (shown: PlayerDetails, keys: readonly AttributeKey[]) => rowsOf(shown, keys, moved);
+  const roles = useRoleMarks(details, goalkeeper);
+  const attributeRows = (shown: PlayerDetails, keys: readonly AttributeKey[]) => rowsOf(shown, keys, moved, roles.marks);
   const held = useHeldRules("player", details.uid, details);
   return (
     <>
       <TabPanel ids={ids("overview")} className="profile-panel">
         <PlayerDigest details={details} held={held} />
-        <TraitsGroup traits={details.traits} />
+        {!unscouted && <TraitsGroup traits={details.traits} />}
       </TabPanel>
 
       <TabPanel ids={ids("attributes")} className="profile-panel">
-        <AttributeActions entity="player" details={details} />
-        <HeldRulesContext.Provider value={held}>
-          <div className="profile-pair">
-            <div className="profile-columns">
-              {goalkeeper ? (
-                <RatingGroup title={profileText.goalkeeping} rows={attributeRows(details, GOALKEEPING)} />
-              ) : (
-                <RatingGroup title={profileText.technical} rows={attributeRows(details, TECHNICAL)} />
-              )}
-              <RatingGroup title={profileText.mental} rows={attributeRows(details, MENTAL)} />
-              <RatingGroup title={profileText.physical} rows={attributeRows(details, PHYSICAL)} />
-            </div>
-            <div className="profile-columns">
-              <RatingGroup title={profileText.hidden} rows={attributeRows(details, HIDDEN)} />
-              <RatingGroup title={profileText.feet} rows={attributeRows(details, FEET)} />
-            </div>
-          </div>
-        </HeldRulesContext.Provider>
+        {unscouted ? (
+          <p className="empty">{realisticText.unscouted}</p>
+        ) : (
+          <>
+            <AttributeActions entity="player" details={details} />
+            <RoleLine of={roles} />
+            <HeldRulesContext.Provider value={held}>
+              <div className="profile-pair role-marks">
+                <div className="profile-columns">
+                  {goalkeeper ? (
+                    <RatingGroup title={profileText.goalkeeping} rows={attributeRows(details, GOALKEEPING)} />
+                  ) : (
+                    <RatingGroup title={profileText.technical} rows={attributeRows(details, TECHNICAL)} />
+                  )}
+                  <RatingGroup title={profileText.mental} rows={attributeRows(details, MENTAL)} />
+                  <RatingGroup title={profileText.physical} rows={attributeRows(details, PHYSICAL)} />
+                </div>
+                <div className="profile-columns">
+                  {!hideHidden && <RatingGroup title={profileText.hidden} rows={attributeRows(details, HIDDEN)} />}
+                  <RatingGroup title={profileText.feet} rows={attributeRows(details, FEET)} />
+                </div>
+              </div>
+            </HeldRulesContext.Provider>
+          </>
+        )}
       </TabPanel>
 
       <TabPanel ids={ids("tactics")} className="profile-panel">
@@ -408,7 +446,13 @@ function PlayerPanels({ details, progress, version, ids, seen, part, onPart }: P
           </section>
           <PositionRatings ratings={details.positionRatings} />
         </div>
-        <RoleFitGroup details={details} />
+        <RoleFitGroup details={details} fits={roles.fits} />
+      </TabPanel>
+
+      <TabPanel ids={ids("season")} className="profile-panel">
+        {seen("season") && (
+          <SeasonTab uid={details.uid} name={details.name} goalkeeper={goalkeeper} version={version} />
+        )}
       </TabPanel>
 
       <TabPanel ids={ids("contract")} className="profile-panel">
@@ -425,11 +469,13 @@ function PlayerPanels({ details, progress, version, ids, seen, part, onPart }: P
 
       <TabPanel ids={ids("personal")} className="profile-panel">
         <div className="profile-columns">
-          <RatingGroup
-            title={profileText.personality}
-            aside={<PersonalityTypeNote details={details} />}
-            rows={personalityRows(details.personality)}
-          />
+          {!hideHidden && !unscouted && (
+            <RatingGroup
+              title={profileText.personality}
+              aside={<PersonalityTypeNote details={details} />}
+              rows={personalityRows(details.personality)}
+            />
+          )}
           {details.person && <JobsGroup entity="player" uid={details.uid} person={details.person} goalkeeper={goalkeeper} />}
         </div>
         <CareerGroup details={details} />
@@ -548,6 +594,7 @@ function PlayerDigest({ details, held }: { details: PlayerDetails; held: Readonl
           )}
         </dl>
       </div>
+      {details.scouted && <ScoutLine view={details.scouted} />}
     </section>
   );
 }
@@ -575,32 +622,17 @@ const oneDecimal = (value: number) => Math.round(value * 10) / 10;
 /** How many roles a table of Role fit shows until Show all is clicked. */
 const ROLE_ROWS = 8;
 
-const PHASES: readonly Phase[] = ["inPossession", "outOfPossession"];
-
 /**
  * Role fit, under the positions of the Tactics tab: how well he fits each role of the lines he can play, the best first,
  * in a table for each phase. A role opens the attributes it leans on. While he is edited the fit follows the values
  * typed (attributes and position ratings), worked out here as the core does; nothing shows for a player with no role.
  */
-function RoleFitGroup({ details }: { details: PlayerDetails }) {
-  const [fits, setFits] = useState<RoleFit[] | null>(null);
+function RoleFitGroup({ details, fits }: { details: PlayerDetails; fits: RoleFit[] | null }) {
   // The role open, as "phase:key"; one at a time.
   const [open, setOpen] = useState<string | null>(null);
   const session = useEditSession();
   // The bands' limits may change while it is shown.
   useAppearance();
-
-  // Asked again whenever the profile is read again, after a change was written.
-  useEffect(() => {
-    let current = true;
-    roleFit(details.uid).then(
-      (found) => current && setFits(found),
-      () => current && setFits(null),
-    );
-    return () => {
-      current = false;
-    };
-  }, [details]);
 
   if (fits === null) {
     return null;
@@ -640,7 +672,7 @@ function RoleFitGroup({ details }: { details: PlayerDetails }) {
         {PHASES.map((phase) => (
           <RoleFitTable
             key={phase}
-            title={phase === "inPossession" ? scoutingText.brief.inPossession : scoutingText.brief.outOfPossession}
+            title={phaseName(phase)}
             fits={shown.filter((fit) => fit.phase === phase).sort((a, b) => b.fit - a.fit)}
             open={open}
             onToggle={(id) => setOpen(open === id ? null : id)}
@@ -738,11 +770,22 @@ function Height({ cm }: { cm: number }) {
   );
 }
 
-/** The rows of the attributes `keys`; one that moved (see `attributeChanges`) gets an arrow that says from what. */
-function rowsOf(details: PlayerDetails, keys: readonly AttributeKey[], moved: ReadonlyMap<string, Change>): RatingRow[] {
+/**
+ * The rows of the attributes `keys`: one that moved (see `attributeChanges`) gets an arrow that says from what, one the
+ * role picked asks for its mark.
+ */
+function rowsOf(
+  details: PlayerDetails,
+  keys: readonly AttributeKey[],
+  moved: ReadonlyMap<string, Change>,
+  marks: ReadonlyMap<string, RoleMark>,
+): RatingRow[] {
   return keys.map((key) => {
     const lowerIsBetter = LOWER_IS_BETTER.has(key);
-    const row = attributeRow(key, ATTRIBUTE_LABELS[key], details.attributes[key], { lowerIsBetter });
+    const row: RatingRow = {
+      ...attributeRow(key, ATTRIBUTE_LABELS[key], details.attributes[key], { lowerIsBetter }),
+      mark: marks.get(key),
+    };
     const change = moved.get(key);
     // Only while the profile shows what the record ends with: not a value edited since.
     if (!change || change.to !== row.value) {
@@ -827,7 +870,7 @@ function ContractGroup({ details, contract }: { details: PlayerDetails; contract
  * an input while he is edited.
  */
 function LoanFacts({ uid, name, loan, contract }: { uid: number; name: string; loan: LoanDetails; contract: Contract }) {
-  const { editable, onEdited } = useContext(EditorContext);
+  const { editable, onEdited } = useEditor("contracts");
   // The dialog that is up, if any.
   const [asking, setAsking] = useState<"recall" | "permanent" | null>(null);
   const recallButton = useRef<HTMLButtonElement>(null);
@@ -945,7 +988,7 @@ function LoanFacts({ uid, name, loan, contract }: { uid: number; name: string; l
  * Changes lists them again. The reasons his teammates hold about him the game then ends itself, as the button says.
  */
 function ConcernList({ uid, concerns }: { uid: number; concerns: Concern[] }) {
-  const { editable, onEdited } = useContext(EditorContext);
+  const { editable, onEdited } = useEditor("fitness");
   const [removing, setRemoving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const lasting = concerns.filter((concern) => concern.ended === null);
@@ -1107,7 +1150,7 @@ export function RetirementPlan({
   /** A member of staff is kept working the same way, without the trait (see `keepWorking`). */
   entity?: "player" | "staff";
 }) {
-  const { editable, readOnlyNote, onEdited } = useContext(EditorContext);
+  const { editable, readOnlyNote, onEdited } = useEditor("personal");
   const [keeping, setKeeping] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

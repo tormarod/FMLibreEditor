@@ -58,12 +58,19 @@ signed: [Code signing policy](#code-signing-policy).
   a profile's Development tab draws how a player has changed over time.
 - **Mass edit, undo and export:** change many at once with a preview, keep your own sets of
   changes as templates to reuse and share, undo any change, and write the lists to CSV or JSON.
+- **Scenarios and packages:** open a league to foreign players, give every club the same money
+  or make the stars 18 again, and share your own sets of changes with other careers.
+- **Automations:** let the editor do it for you every Monday, on match days or at the start of a
+  season: refresh the team, add to a budget, keep a value, or tell you of contracts running out.
+- **Realistic career:** keep the game's surprises: hide potentials and hidden attributes, see only
+  what your scouts know, close what you do not want to change, and get a report of what you did.
 - **Care with your save:** it checks how it reads the game before it writes, stays read-only
   on a version of FM27 it has not been checked with yet, and changes nothing after the game
   loads another save until you reload the data.
 
 In English, Turkish, Spanish, German, French, Indonesian, Italian, Japanese, Korean, Brazilian
-and European Portuguese, Russian and Simplified Chinese. The app updates itself on Windows and macOS.
+and European Portuguese, Russian, Simplified Chinese and Traditional Chinese. The app updates
+itself on Windows and macOS.
 
 Everything it does: [docs/FEATURES.md](docs/FEATURES.md). The game shows a change once you
 press **Continue** in FM.

@@ -7,6 +7,7 @@ import { profileText, squadText as text } from "./labels";
 import { playerDetails } from "./scoutApi";
 import { TeamActionMenu, type MenuAction } from "./TeamActionMenu";
 import type { CaptainRole, SquadPlayer } from "./types";
+import { useEditor } from "./useProfileEditing";
 
 /** What is done to one player of the squad: he takes a role, or his reasons to be unhappy go. */
 export type RowAction = CaptainRole | "removeUnhappiness";
@@ -15,15 +16,15 @@ interface SquadRowMenuProps {
   player: SquadPlayer;
   /** The role he holds, which the menu does not offer again. */
   holds: CaptainRole | null;
-  /** Whether the game can be written to: without it the button is dimmed, and says why. */
-  editable: boolean;
   /** Whether a change is under way: the menu waits for it. */
   busy: boolean;
   onPick: (action: RowAction) => void;
 }
 
 /** The button of a row and, once it is pressed, its menu. */
-export function SquadRowMenu({ player, holds, editable, busy, onPick }: SquadRowMenuProps) {
+export function SquadRowMenu({ player, holds, busy, onPick }: SquadRowMenuProps) {
+  // Without the game to write to, or with his morale and the captaincy closed, the button is dimmed and says why.
+  const { editable, readOnlyNote } = useEditor("fitness");
   // Whether something makes him unhappy, as last read; null until it is known.
   const [unhappy, setUnhappy] = useState<boolean | null>(null);
   // The number of the latest read: the answer to an earlier one is dropped.
@@ -67,6 +68,7 @@ export function SquadRowMenu({ player, holds, editable, busy, onPick }: SquadRow
         },
       ]}
       editable={editable}
+      waitingNote={readOnlyNote}
       busy={busy}
       onPick={onPick}
       onOpen={look}

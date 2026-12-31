@@ -10,6 +10,8 @@ import { intlLocale } from "./i18n";
 import { playerListText } from "./labels";
 import { convertWageBound, NO_PLAYER_FILTERS, POSITION_ORDER, type PlayerFilterFields } from "./PlayerFilters";
 import { isRecord } from "./restore";
+import { GRADE_CHOICES, STAR_CHOICES } from "./scoutReports";
+import { readStatRows, STAT_KEYS } from "./seasonStats";
 import type { ColumnOrder } from "./SortHeader";
 import { NO_STAFF_FILTERS, readStaffFields, type StaffFilterFields } from "./StaffFilters";
 import type { PlayerColumnSort, PlayerOrder, PlayerSort, StaffColumnSort, StaffOrder, StaffSort } from "./types";
@@ -88,6 +90,12 @@ const PLAYER_COLUMN_SORTS: ReadonlySet<string> = new Set([
   "loanListed",
   ...attributeIds(PLAYER_ATTRIBUTES.groups),
   ...POSITION_ORDER.map((key) => `position.${key}` as const),
+  ...STAT_KEYS.map((key) => `season.${key}` as const),
+  "season.performance",
+  "scouts.ability",
+  "scouts.potential",
+  "scouts.recommendation",
+  "scouts.knowledge",
 ] satisfies PlayerColumnSort[]);
 const STAFF_COLUMN_SORTS: ReadonlySet<string> = new Set([
   "fullName",
@@ -106,6 +114,10 @@ function readTraitBits(value: unknown): number[] {
   );
   return [...new Set(bits)];
 }
+
+/** A stored choice of a select that offers `choices`, "" for none of them. */
+const choiceOf = (value: unknown, choices: readonly { value: string }[]) =>
+  choices.find((choice) => choice.value === value)?.value ?? "";
 
 /** A stored injury or ban choice: anyone, only those who are, or only those who are not. */
 function healthState(value: unknown): "only" | "excluded" | "" {
@@ -142,6 +154,11 @@ export function readFields(value: unknown): PlayerFilterFields {
     transferListed: typeof given.transferListed === "boolean" ? given.transferListed : none.transferListed,
     loanListed: typeof given.loanListed === "boolean" ? given.loanListed : none.loanListed,
     newgens: given.newgens === "only" || given.newgens === "excluded" ? given.newgens : none.newgens,
+    stats: readStatRows(given.stats),
+    scouted: given.scouted === true,
+    scoutsRecommendation: choiceOf(given.scoutsRecommendation, GRADE_CHOICES),
+    scoutsAbility: choiceOf(given.scoutsAbility, STAR_CHOICES),
+    scoutsPotential: choiceOf(given.scoutsPotential, STAR_CHOICES),
     nationSecondary: typeof given.nationSecondary === "boolean" ? given.nationSecondary : none.nationSecondary,
   };
 }
@@ -211,6 +228,14 @@ export const PLAYER_FILTERS: SavedFilterKind<PlayerFilterFields, PlayerOrder> = 
   writeFields: (fields) => ({ ...fields, wagePeriod }),
   readOrder,
 };
+
+/** The same while potentials are kept from the user: no ready-made filter asks for one. */
+const PLAYER_FILTERS_WITHOUT_POTENTIAL: typeof PLAYER_FILTERS = {
+  ...PLAYER_FILTERS,
+  ready: PLAYER_READY.filter(({ fields }) => fields.minPotentialAbility === ""),
+};
+
+export const playerFilters = (potential: boolean) => (potential ? PLAYER_FILTERS : PLAYER_FILTERS_WITHOUT_POTENTIAL);
 
 export const STAFF_FILTERS: SavedFilterKind<StaffFilterFields, StaffOrder> = {
   storageKey: "fmlibre.savedStaffFilters",

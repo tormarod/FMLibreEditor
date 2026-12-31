@@ -2,7 +2,16 @@
 // it was opened from. What would be written is listed before anything is, as one batch that Undo takes back.
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { abilityAfter, abilityRows, CLONE_GROUPS, clonePlan, isMixed, type CloneGroup, type CloneRow } from "./cloning";
+import {
+  abilityAfter,
+  abilityRows,
+  CLONE_GROUPS,
+  cloneGroup,
+  clonePlan,
+  isMixed,
+  type CloneGroup,
+  type CloneRow,
+} from "./cloning";
 import { readValues, shownValue } from "./editing";
 import { fieldTable } from "./fieldTables";
 import { describeError, formatNumber, formatPercent } from "./format";
@@ -143,6 +152,9 @@ export function CloneDialog({ player, onClose }: CloneDialogProps) {
 
   const byKey = useMemo(() => new Map(fields.map((field) => [field.key, field] as const)), [fields]);
   const ready = own !== null && sources.length > 0 && sources.every((source) => source.values !== null);
+  // A group whose values the realistic career mode closes or hides has nothing to copy.
+  const isOpen = (group: CloneGroup) =>
+    fields.length === 0 || fields.some((field) => !field.closed && cloneGroup(field.key) === group);
   const sourceOf = (group: CloneGroup) => sources.find((s) => s.uid === choices[group].source) ?? sources[0];
 
 
@@ -152,7 +164,7 @@ export function CloneDialog({ player, onClose }: CloneDialogProps) {
         fields,
         own,
         groups
-          .filter((group) => choices[group].on)
+          .filter((group) => choices[group].on && isOpen(group))
           .map((group) => ({
             group,
             source: sourceOf(group).uid,
@@ -227,7 +239,7 @@ export function CloneDialog({ player, onClose }: CloneDialogProps) {
               </tr>
             </thead>
             <tbody>
-              {groups.map((group) => {
+              {groups.filter(isOpen).map((group) => {
                 const choice = choices[group];
                 return (
                   <tr key={group} data-group={group}>

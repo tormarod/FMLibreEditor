@@ -134,7 +134,7 @@ in possession `0x408000` (bit 15 / 22) and `0x2000000400000` (bit 49 / 22), out 
 | Out of possession | `0x20000800000` | 41 / 23 | Wide Outlet Winger | WOW |
 
 The names are the game's own, and so are the ones the interface shows in its other languages (from `languages.fmf`).
-Their attribute weights are the editor's, as for the other roles.
+How much each of their attributes counts is the editor's, as for the other roles (see Role attributes).
 
 **Seventeen more roles** (Steam Windows build 26797085, read by RootTourist: roles set on the tactics screen, the screen
 left, then the probe's `scout --tactics` run, see the issue #265). With them every role the game offers has a mask, 78 in
@@ -162,8 +162,24 @@ mask of its phase.
 | Out of possession | `0x200080` | 7 / 21 | Stopping Wide Centre-Back | `swcb` |
 | Out of possession | `0x200100` | 8 / 21 | Covering Wide Centre-Back | `cwcb` |
 
-The keys of these roles are the editor's own; the game's abbreviations are not known. Their attribute lists are the
-key attributes the game shows for the role in the role picker, with no others.
+The keys of these roles are the editor's own; the game's abbreviations are not known.
+
+**The 79th role** (Game Pass 0.9.2701.0). A player's profile in the game offers one role more than the tactics screen of
+the reading above: Splitting Outlet Attacking Midfielder, out of possession, which makes 40 roles with the ball and 39
+without it. Its mask is `0x200800000` (bit 33 / 23), its key here `soam`. The roles run in pitch order, so its bit was
+looked for after those of the other attacking midfielders (30 to 32): in the running game 33 / 23 is the only mask
+without a name in use there, in two tactics (styles `DIRE` and `FLUI`), both times in the out-of-possession half,
+beside `am` at AM (C), with every other role of the two tactics known.
+
+### Role attributes
+
+A player's profile in the game marks the attributes of the role picked over it in two grades, which its legend calls
+Key and Preferable. The editor's table (`ROLES` in scouting.rs) has them for all 79 roles, read off that screen role by
+role (Game Pass 0.9.2701.0). The key attributes read in the role picker for the 17 roles above agree with them: 11 of
+those lists are the same, the other six are eight of a longer one, so the picker seems to show no more than eight.
+
+A role marks 3 to 12 attributes as Key and 2 to 14 as Preferable, never a hidden one or a foot. How much each grade
+counts to the game is not known; the editor's fit counts a key attribute three times a preferable one.
 
 **On the Mac** (Steam build 26340721, Apple silicon, a save of 4 July 2027) the block is laid out alike up
 to the style tag (`+0x100`, `VERT` here), but the slot entries sit 8 bytes later: the in-possession role masks from

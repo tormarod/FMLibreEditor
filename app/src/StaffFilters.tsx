@@ -75,12 +75,21 @@ interface StaffFilterBarProps {
   active: number;
   /** Whether the game's layout tells women from men: only then is there a choice between them. */
   genderKnown: boolean;
+  /** Whether potentials are shown: only then can they be bounded. */
+  potential: boolean;
   /** More controls after Clear in the head of the bar: those of the saved filters. */
   actions?: ReactNode;
 }
 
 /** The filter bar of the staff list: the player list's, with the job instead of the position. */
-export function StaffFilterBar({ fields, onChange, active, genderKnown, actions }: StaffFilterBarProps) {
+export function StaffFilterBar({
+  fields,
+  onChange,
+  active,
+  genderKnown,
+  potential,
+  actions,
+}: StaffFilterBarProps) {
   const set = <K extends keyof StaffFilterFields>(key: K, value: StaffFilterFields[K]) =>
     onChange({ ...fields, [key]: value });
   const input = <K extends keyof StaffFilterFields>(key: K) => ({
@@ -138,12 +147,14 @@ export function StaffFilterBar({ fields, onChange, active, genderKnown, actions 
           min={input("minCurrentAbility")}
           max={input("maxCurrentAbility")}
         />
-        <AbilityRangeInputs
-          label={text.potentialAbility}
-          title={text.potentialAbilityTitle}
-          min={input("minPotentialAbility")}
-          max={input("maxPotentialAbility")}
-        />
+        {potential && (
+          <AbilityRangeInputs
+            label={text.potentialAbility}
+            title={text.potentialAbilityTitle}
+            min={input("minPotentialAbility")}
+            max={input("maxPotentialAbility")}
+          />
+        )}
         <TextInput label={text.nation} suggest="nations" {...input("nation")} />
         <TextInput label={text.club} suggest="clubs" {...input("club")} />
         <ContractEndInput {...input("contractExpiresBy")} />

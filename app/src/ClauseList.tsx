@@ -15,7 +15,7 @@ import { ClubLink } from "./Picture";
 import { Fact } from "./ProfileParts";
 import type { Clause, FmDate, SaleShare } from "./types";
 import { useModal } from "./useModal";
-import { EditorContext } from "./useProfileEditing";
+import { EditorContext, useEditor } from "./useProfileEditing";
 import { wageToPounds, wageToShown } from "./wagePeriod";
 
 /**
@@ -131,7 +131,7 @@ interface ClauseListProps {
  * his next sale that clubs are owed.
  */
 export function ClauseList({ uid, name, clauses, room, signed, shares }: ClauseListProps) {
-  const { editable, readOnlyNote } = useContext(EditorContext);
+  const { editable, readOnlyNote } = useEditor("contracts");
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);

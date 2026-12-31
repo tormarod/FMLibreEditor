@@ -22,9 +22,11 @@ import {
   referenceOf,
   signed,
   VALUE,
+  recordsAttributes,
   type Change,
   type ProgressRange,
 } from "./progress";
+import { foretells, useRealistic } from "./realistic";
 import type { EarlierAbility, FmDate, PlayerProgress } from "./types";
 
 /** How many blocks stand in the skeleton while the records are read: the abilities' and the value's lines. */
@@ -155,7 +157,9 @@ interface ProgressTabProps {
 export function ProgressTab({ uid, name, goalkeeper, loaded, part, onPart }: ProgressTabProps) {
   const [range, setRange] = useState<ProgressRange>(DEFAULT_RANGE);
   const progress = loaded?.details;
-  const parts = (
+  // What he may become would tell what the realistic career mode hides.
+  const foretold = foretells(useRealistic());
+  const parts = foretold && (
     <div className="scout-segmented progress-parts" role="group" aria-label={scoutingText.future.parts.label}>
       {PARTS.map((one) => (
         <button
@@ -171,7 +175,7 @@ export function ProgressTab({ uid, name, goalkeeper, loaded, part, onPart }: Pro
     </div>
   );
 
-  if (part === "future") {
+  if (foretold && part === "future") {
     return (
       <div className="progress-tab">
         {parts}
@@ -291,37 +295,39 @@ function ProgressBody({ progress, range, onRange }: ProgressBodyProps) {
         </section>
       )}
 
-      <section className="profile-group">
-        <h3>{text.attributesTitle}</h3>
-        {changes.length === 0 ? (
-          <p className="note">{text.noAttributeChanges(formatDate(dates[0]))}</p>
-        ) : (
-          <dl className="stats progress-changes">
-            {changes.map(([key, change]) => {
-              const delta = change.to - change.from;
-              const good = delta > 0 !== LOWER_IS_BETTER.has(key);
-              return (
-                <div key={key} className="stat" title={changeTitle(change)}>
-                  <dt>{labelOf(key)}</dt>
-                  <dd>
-                    <span className="progress-from">{change.from}</span>
-                    <span className="progress-arrow" aria-hidden="true">
-                      →
-                    </span>
-                    <span className="progress-to">{change.to}</span>
-                    <span className={`progress-delta ${good ? "good" : "bad"}`}>
-                      <span className="trend-mark" aria-hidden="true">
-                        {mark(delta)}
+      {recordsAttributes(progress) && (
+        <section className="profile-group">
+          <h3>{text.attributesTitle}</h3>
+          {changes.length === 0 ? (
+            <p className="note">{text.noAttributeChanges(formatDate(dates[0]))}</p>
+          ) : (
+            <dl className="stats progress-changes">
+              {changes.map(([key, change]) => {
+                const delta = change.to - change.from;
+                const good = delta > 0 !== LOWER_IS_BETTER.has(key);
+                return (
+                  <div key={key} className="stat" title={changeTitle(change)}>
+                    <dt>{labelOf(key)}</dt>
+                    <dd>
+                      <span className="progress-from">{change.from}</span>
+                      <span className="progress-arrow" aria-hidden="true">
+                        →
                       </span>
-                      {Math.abs(delta)}
-                    </span>
-                  </dd>
-                </div>
-              );
-            })}
-          </dl>
-        )}
-      </section>
+                      <span className="progress-to">{change.to}</span>
+                      <span className={`progress-delta ${good ? "good" : "bad"}`}>
+                        <span className="trend-mark" aria-hidden="true">
+                          {mark(delta)}
+                        </span>
+                        {Math.abs(delta)}
+                      </span>
+                    </dd>
+                  </div>
+                );
+              })}
+            </dl>
+          )}
+        </section>
+      )}
     </>
   );
 }

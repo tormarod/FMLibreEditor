@@ -12,6 +12,7 @@ import { Report } from "./lib/report.mjs";
 import * as ability from "./tests/ability.mjs";
 import * as arrange from "./tests/arrange.mjs";
 import * as lend from "./tests/lend.mjs";
+import * as automations from "./tests/automations.mjs";
 import * as backroom from "./tests/backroom.mjs";
 import * as best from "./tests/best.mjs";
 import * as boost from "./tests/boost.mjs";
@@ -38,6 +39,7 @@ import * as nationals from "./tests/nationals.mjs";
 import * as medical from "./tests/medical.mjs";
 import * as move from "./tests/move.mjs";
 import * as moveall from "./tests/moveall.mjs";
+import * as packages from "./tests/packages.mjs";
 import * as palette from "./tests/palette.mjs";
 import * as pending from "./tests/pending.mjs";
 import * as people from "./tests/people.mjs";
@@ -47,12 +49,14 @@ import * as prospects from "./tests/prospects.mjs";
 import * as style from "./tests/style.mjs";
 import * as substitutes from "./tests/substitutes.mjs";
 import * as progress from "./tests/progress.mjs";
+import * as realistic from "./tests/realistic.mjs";
 import * as recipes from "./tests/recipes.mjs";
 import * as recipesapply from "./tests/recipesapply.mjs";
 import * as registration from "./tests/registration.mjs";
 import * as release from "./tests/release.mjs";
 import * as rules from "./tests/rules.mjs";
 import * as scouting from "./tests/scouting.mjs";
+import * as season from "./tests/season.mjs";
 import * as shape from "./tests/shape.mjs";
 import * as sign from "./tests/sign.mjs";
 import * as stadium from "./tests/stadium.mjs";
@@ -69,7 +73,7 @@ import * as whatsnew from "./tests/whatsnew.mjs";
 
 /** In the order they run: the ones that only read first. */
 const TESTS = [
-  connect, home, dialog, palette, favourites, scouting, planner, prospects, watch, clubs, clublists, nationals, prizes, rules, registration, backroom, recipes, shape, whatsnew,
+  connect, home, dialog, palette, favourites, scouting, planner, prospects, season, watch, clubs, clublists, nationals, prizes, rules, packages, automations, realistic, registration, backroom, recipes, shape, whatsnew,
   progress,
   ability, substitutes, timing,
   edit, history, mass, templates, changes, centre,

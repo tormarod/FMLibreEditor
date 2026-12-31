@@ -1,4 +1,4 @@
-// Healing an injured player and keeping a player from retiring, each undone.
+// Healing an injured player, removing a player's recurring injuries and keeping a player from retiring, each undone.
 import { findPlayer, retiringPlayers } from "../lib/witness.mjs";
 
 export const name = "medical";
@@ -17,6 +17,32 @@ export async function run({ app, report, probe }) {
     const undone = await app.must("undo_change", { id: healed.id });
     const again = await app.must("player_details", { uid: player.uid });
     report.check("the undo injures him again", undone.undoneAt != null && again.injuries.length === count);
+  }
+
+  const recurring = await findPlayer(app, (details) => details.recurringInjuries?.length > 0);
+  if (!recurring) {
+    report.skip("removes recurring injuries", "no player with one among the best players of the best known clubs");
+  } else {
+    const { player } = recurring;
+    const had = player.recurringInjuries;
+    report.check(
+      "names recurring injuries",
+      had.every((injury) => injury.name && injury.times > 0),
+      `${player.name}: ${had.map((injury) => `${injury.name} (${injury.times}x)`).join(", ")}`,
+    );
+    const removed = await app.must("remove_recurring_injuries", { uid: player.uid });
+    const after = await app.must("player_details", { uid: player.uid });
+    report.check(
+      "removes recurring injuries, not the ones he has now",
+      after.recurringInjuries.length === 0 && after.injuries.length === player.injuries.length,
+      player.name,
+    );
+    const undone = await app.must("undo_change", { id: removed.id });
+    const again = await app.must("player_details", { uid: player.uid });
+    report.check(
+      "the undo gives him his recurring injuries back",
+      undone.undoneAt != null && JSON.stringify(again.recurringInjuries) === JSON.stringify(had),
+    );
   }
 
   const players = retiringPlayers(probe);

@@ -12,6 +12,7 @@ import { describeError, formatDate, formatMoney, formatPercent } from "./format"
 import { InfoTip } from "./InfoTip";
 import { positionLabel, scoutingText, traitLabel } from "./labels";
 import { tierClass } from "./ProfileParts";
+import { abilityText } from "./realistic";
 import { findWonderkids } from "./scoutApi";
 import { ClubLine, PlayerName, RowActions, shortMoney, signed } from "./ScoutParts";
 import { ScoutProspects } from "./ScoutProspects";
@@ -443,7 +444,7 @@ const Row = memo(function Row({ kid, ticked, onTick, onOpen, onFuture, onSimilar
       </td>
       <td className="num">
         <span className="wonderkid-main">
-          {player.currentAbility} <span className="muted">/ {player.potentialAbility}</span>
+          {abilityText(player.currentAbility)} <span className="muted">/ {abilityText(player.potentialAbility)}</span>
         </span>
         <span className="sub wonderkid-words">{text.forAge(top)}</span>
         <span className="sub wonderkid-short">{text.forAgeShort(top)}</span>

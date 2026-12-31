@@ -24,6 +24,8 @@ export interface Suggestion {
   hint?: string;
   /** The heading over the suggestions of a group, e.g. one of the attribute groups. */
   group?: string;
+  /** What finds it besides its label, e.g. the nation of a league. */
+  words?: string;
 }
 
 /** What a name box suggests: the nations of the lists, or the clubs of the game. */
@@ -34,13 +36,15 @@ function fold(value: string): string {
   return value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
 }
 
-/** The suggestions whose label holds `query`, at most `limit`. */
+/** The suggestions whose label, or whose other words, hold `query`, at most `limit`. */
 function matching(options: readonly Suggestion[], query: string, limit = SUGGESTION_LIMIT): Suggestion[] {
   const needle = fold(query);
   if (needle === "") {
     return [];
   }
-  return options.filter((option) => fold(option.label).includes(needle)).slice(0, limit);
+  const holds = ({ label, words }: Suggestion) =>
+    fold(label).includes(needle) || (words !== undefined && fold(words).includes(needle));
+  return options.filter(holds).slice(0, limit);
 }
 
 /**

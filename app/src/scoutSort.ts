@@ -36,9 +36,10 @@ function sortValue(entry: Ranked<Suggestion & { similarity?: number }>, by: Foun
     case "age":
       return s.player.age;
     case "ca":
-      return s.player.currentAbility;
+      // One of 0 is an ability the user is not shown.
+      return s.player.currentAbility || null;
     case "pa":
-      return s.player.potentialAbility;
+      return s.player.potentialAbility || null;
     case "fit":
       return s.fit;
     case "probability":

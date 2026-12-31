@@ -8,6 +8,7 @@ import { intlLocale } from "./i18n";
 import { ATTRIBUTE_LABELS, type AttributeKey, positionLabel, scoutingText, wagePerPeriodShort } from "./labels";
 import { pictureUrl } from "./pictures";
 import { tierOfValue } from "./ProfileParts";
+import { abilityText } from "./realistic";
 import { chanceOf, familiarity, reasonText, roleName, type ScoutPick, whyText } from "./ScoutParts";
 import type { FmDate, PlayerDetails, Role } from "./types";
 
@@ -271,7 +272,7 @@ export async function drawReport(data: ReportData): Promise<HTMLCanvasElement> {
     },
     {
       title: text.abilities,
-      value: `${details.currentAbility} / ${details.potentialAbility}`,
+      value: [details.currentAbility, details.potentialAbility].map(abilityText).join(" / "),
       sub:
         s.value === null
           ? undefined

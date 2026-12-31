@@ -1,7 +1,7 @@
 # FM27: where the game keeps injuries
 
-Notes on a player's current injuries, and on why the editor does not give one. They were read from the Windows Game Pass build (FM 27.2.0) on a test save,
-with the probe.
+Notes on a player's current injuries, on why the editor does not give one, and on his recurring injuries. They were read
+from the Windows Game Pass build (FM 27.2.0; the recurring ones on FM 27.2.1) on a test save, with the probe.
 
 ## A player's record of injuries
 
@@ -38,7 +38,38 @@ The flags of the date are `0b0100001` (the day field ORed with `0x4200`) in 3,27
 ## The kinds
 
 The kinds are `db::INJURY` objects of `0x78` bytes, one after another in one array: the vtable at `+0x00`, a `u32`
-index in the array at `+0x08`, and the name at `+0x18` (an FM string, in the game's language). The test save had 1## The record is not all there is to an injury
+index in the array at `+0x08`, and the name at `+0x18` (an FM string, in the game's language). The test save had 136.
+The game's table of them lists each at its row, the index
+([The database's tables](fm27-object-pools.md#the-databases-tables)).
+
+## Recurring injuries
+
+What the game calls a player's recurring injuries, beside his injury susceptibility, is no list: his own object has
+three places of 4 bytes for them, at `+0x20C`, `+0x210` and `+0x214` (`[player] recurring_injuries`). On the Mac they
+are 8 bytes earlier, where pdalu found them (#457, Steam build 27314995, Apple silicon).
+
+| Byte | Field |
+| --- | --- |
+| `+0` | `i16` the row of the kind, -1 for none |
+| `+2` | `u8` how many times he has had it: 1 to 14 |
+| `+3` | the top two bits the side of the body, as in a current injury's `+0x2F`: 1, 2, 3 for neither (0 in 33); the other six 0 to 30 |
+
+An empty place reads `FF FF 00 C0`. On 14 October 2033, 65,908 of 70,628 players had none, 4,477 one, 231 two and 12
+three, always from the first place on. On the Mac, on a save of 19 July 2027, 39,304 of 40,312 had none, 882 one, 100
+two and 26 three, and one player (Lewis Vaughan) had his only one in the second place. A save file writes the side and
+the other six bits as a byte each, so these are two fields.
+
+- The game shows them all, also one he has had once: "Recurring tight thigh, moderate hamstring strain and partially
+  torn hamstring" for Ryan Sessegnon.
+- In the seven days after, 21 players had one of theirs again (the same kind, on the same side), and its count went up
+  by one; the low six bits stayed as they were or went up. Nine players got a new one. None went away by itself.
+- Six players whose places I emptied had none that week, nor after the game was saved and loaded. Peter Pokorný's page
+  went from "Recurring moderately sprained ankle ligaments" to "No recurring injuries", and his injury susceptibility
+  from Very High to Average; his injury history stayed. The game had shown his page before, and kept the old text until
+  days had passed. Miroslav Gaspar's, not shown before, said so at once, but stayed Very High: his injury proneness is
+  95 of 100, and he had just been injured.
+
+## The record is not all there is to an injury
 
 I tried giving one: a record laid out as most of the game's own are (zeros but for the kind, his team, the game's day
 with the flags `0x4200`, `0xFFFFFFFF` at `+0x24`, 9 days at the latest and 6 at the soonest, and the details
@@ -82,6 +113,7 @@ as injured, so the editor does not offer it. The code that built the record is o
 
 ## Not known
 
+- What the low six bits of a recurring injury are; perhaps how likely it is to come back.
 - What ends an injury: where the game keeps the ones it is going to let go.
 - What the details at `+0x2D` to `+0x30` mean.
 - The pointer at `+0x10` that 27 injuries hold.

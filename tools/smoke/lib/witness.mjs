@@ -14,6 +14,16 @@ export async function topClubs(app, count = 20) {
   return clubs.filter((club) => !human.includes(club.uid)).slice(0, count);
 }
 
+/** As `topClubs`, those the game keeps money for: a club of a nation whose leagues are not played has no budget to change. */
+export async function clubsWithMoney(app, count) {
+  const clubs = [];
+  for (const club of await topClubs(app, 60)) {
+    if (clubs.length === count) break;
+    if ((await app.must("club_details", { uid: club.uid })).finances !== null) clubs.push(club);
+  }
+  return clubs;
+}
+
 /** The players of `club`, best first. */
 export async function clubPlayers(app, club, limit = 40) {
   return (await app.must("search_players", { query: "", limit, filter: { clubUid: club.uid } })).rows;

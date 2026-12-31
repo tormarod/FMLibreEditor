@@ -22,6 +22,10 @@ export const DEVELOPMENT_GIVEN = "development_given";
 
 const NOT_ATTRIBUTES = new Set([CURRENT_ABILITY, POTENTIAL_ABILITY, VALUE, DEVELOPMENT_GIVEN]);
 
+/** Whether the records tell of his attributes: not where the realistic career mode hides them. */
+export const recordsAttributes = (progress: PlayerProgress): boolean =>
+  Object.keys(progress.series).some((field) => !NOT_ATTRIBUTES.has(field));
+
 /**
  * What the app had given him by each date of `progress`: 0 before it gave anything, and what it had given last on a
  * date the records hold nothing for. Null where it never gave him anything.

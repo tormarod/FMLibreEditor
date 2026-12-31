@@ -3,12 +3,12 @@
 // Its buttons have an open one run a year longer, have it count as kept, and take it away. Like healing, they ask no
 // question: each change is logged like any other and undone from the Changes view.
 
-import { useContext, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { changePromise, numberFromDate } from "./editing";
 import { describeError, formatDate } from "./format";
 import { peopleText } from "./labels";
 import type { FmDate, PersonPromise } from "./types";
-import { EditorContext } from "./useProfileEditing";
+import { useEditor } from "./useProfileEditing";
 
 const text = peopleText.promises;
 
@@ -42,7 +42,7 @@ interface PromiseListProps {
 }
 
 export function PromiseList({ entity, uid, promises }: PromiseListProps) {
-  const { editable, readOnlyNote, onEdited } = useContext(EditorContext);
+  const { editable, readOnlyNote, onEdited } = useEditor("fitness");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

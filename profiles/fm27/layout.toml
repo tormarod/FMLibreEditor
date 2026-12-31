@@ -80,6 +80,12 @@ traits = 0x348
 # starts with the list (begin, end, capacity) of his current injuries; a player who has got
 # over his injuries keeps the record with an empty list.
 injuries = 0xF8
+# The injuries that keep coming back to him, which the game shows as his recurring injuries (#457, see
+# docs/recon/fm27-injuries.md): three places of 4 bytes, nearly always filled from the first on. i16 the row of the kind
+# in the table of injuries (-1 for none), u8 how many times he has had it, u8 the side of the body in the top two bits,
+# as in a current injury, and below them 0 to 30. An empty place reads FF FF 00 C0. Found by pdalu on the Mac, and read
+# here on Game Pass 0.9.2701.0: of 70,628 players 4,477 have one, 231 two and 12 three (Ryan Sessegnon).
+recurring_injuries = 0x20C
 # i32, pounds: the transfer value. The game shows it in euros (about 1.166 a pound), as a range starting at it while
 # the club's scouts do not know him well; 300,000,000 is "Not for Sale". Read on the Steam save (15 August 2027):
 # Haaland 226,496,256 (€264M - €287M), Pinto Pedrosa 21,647,602 (€25M - €30M), Pizzignacco 6,355 (€2.5K - €12K).
@@ -489,6 +495,83 @@ players = 0x60            # in one: the map of players' pointer to its head node
 person = 0x20             # in a node: u32, the person's id
 history = 0x28            # in a node: (begin, end, capacity) of 12-byte entries
 player_person = 0x290     # in a player: u32, the person's id, as [retirement] and [selection] read it
+
+# What a player did this season (docs/recon/fm27-season-stats.md): a record of his own that he points at, with a block for
+# each kind of match. A block holds what every match adds to and points at a second one with the finer counts; null where
+# he played none. The figures are of the matches he played for his team since he joined it, and the league is his team's
+# ([team] competition): a B team's player has the B team's league there. Read on Game Pass 0.9.2701.0 (14 October 2033)
+# against the game's Season Stats page of a goalkeeper, a centre-back, a full-back, a winger and a striker, every figure of
+# which it matched, and against the leaders of their league on its page. All 70,628 players of that save point at a record,
+# 45,322 of them with minutes in their league. Taken only where the records of the players looked at name their players
+# (`person`).
+[season_stats]
+record = 0x108            # in a player: pointer to his record, right after the one [familiarity] reads
+player_person = 0x290     # in a player: u32, the person's id, as [retirement] and [selection] read it
+person = 0x60             # in the record: u32, the same
+friendly = 0x20           # in the record: pointers to the block of each kind of match
+league = 0x28
+cup = 0x30                # of his nation
+continental = 0x38
+club = 0x48               # the three together, as the game's page adds them up
+# In a block:
+detail_record = 0x00      # pointer to the finer counts
+ratings = 0x08            # u16, his match ratings added up, in tenths
+minutes = 0x0A            # u16
+starts = 0x0C             # u8 from here on
+substitute = 0x0D         # matches he came on in
+rated = 0x0E              # matches he got a rating in
+goals = 0x0F
+assists = 0x10
+conceded = 0x11           # by a goalkeeper
+penalties_taken = 0x12
+penalties_scored = 0x13
+player_of_the_match = 0x14
+red_cards = 0x15
+yellow_cards = 0x16
+clean_sheets = 0x17
+
+# The finer counts, each a u16; the expected goals and assists in hundredths. A goalkeeper has his saves where the others
+# have their headers: the ones he held at `headers`, the ones he parried at `headers_won`.
+[season_stats.detail]
+passes = 0x08
+passes_completed = 0x0A
+tackles = 0x0C
+tackles_won = 0x0E
+headers = 0x10
+headers_won = 0x12
+dribbles = 0x14
+fouls = 0x16
+shots = 0x1A
+shots_on_target = 0x1C
+saves_tipped = 0x32       # a goalkeeper's; the others have crosses in open play there
+xg_faced = 0x34           # a goalkeeper's: the expected goals of the shots on target he faced
+key_passes = 0x36
+interceptions = 0x3C
+chances_created = 0x3E
+possession_lost = 0x44
+possession_won = 0x46
+xg = 0x48
+xa = 0x4A
+clearances = 0x4C
+progressive_passes = 0x64
+crosses = 0x70
+crosses_completed = 0x72
+shots_blocked = 0x74
+
+# What a human manager's scouts reported of players (docs/recon/fm27-scout-reports.md): a list in the manager's block of
+# pointers to the reports, one for each player scouted. Read on Game Pass 0.9.2701.0 (22 October 2033): 508 reports, as
+# many as the game's Recruitment page said, every one on a player of the save, against the reports of four players on
+# their pages and the list sorted by recommendation. Taken only where the entries are reports on players of the save.
+[scout_reports]
+list = 0x110              # in the manager's own block, as `unsackable`: (begin, end, capacity)
+player = 0x00             # in a report: pointer to the player's identity block
+date = 0x18               # u16 day of year (low 9 bits) + u16 year
+detail = 0x30             # pointer to the record with the rest
+recommendation = 0x3C     # u8, 0..100, the scout's own: 72 is a B+, "superb", 59 a C, "useful"
+ability = 0x3D            # 2 u8, the least and the most stars: 11..20 a half to five gold ones, 1..10 silver ones
+knowledge = 0x3F          # u8, percent
+level = 0x40              # u8, the game's step for it: 2 minimal, 3 marginal, 4 reasonable (61% and up), 5 extensive
+potential = 0x82          # in the record: 2 u8, as `ability`
 
 # A player on loan has a second contract, of its own class, with the team he is on loan to. His `record` (right after
 # his contract pointer, and shifted with it for player-coaches) points at a record of his other contracts, whose first

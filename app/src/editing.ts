@@ -77,6 +77,13 @@ import type {
   TransferWindow,
   TypicalShape,
   WindowsRead,
+  LimitedCompetition,
+  MadePackage,
+  Package,
+  PackagePlaces,
+  PackagePreview,
+  ScenarioAsks,
+  ScenarioOrder,
 } from "./types";
 
 /** The career's favourites and the profiles it opened last; empty lists for a save with no human manager. */
@@ -601,6 +608,46 @@ export const planTemplate = (name: string, uid: number) => call<TemplatePreview>
 /** Writes the recipe or template previewed as `id`, exactly as shown, as one batch that `undoBatch` takes back. */
 export const applyTemplate = (id: number) => call<MassReport>("apply_template", { id });
 
+/** The packages the user keeps, in the order they were saved. */
+export const packages = () => call<Package[]>("packages");
+
+/** Keeps `kept`, as an edit of the package called `insteadOf` or as a new one; the packages after it. */
+export const keepPackage = (kept: Package, insteadOf?: string) =>
+  call<Package[]>("keep_package", { package: kept, insteadOf });
+
+/** Deletes the package `name`; the packages left. */
+export const deletePackage = (name: string) => call<Package[]>("delete_package", { name });
+
+/** The package `name` as the text to share it as. */
+export const sharedPackage = (name: string) => call<string>("package_text", { name });
+
+/** Writes the package `name` to a file in the exports folder. */
+export const exportPackage = (name: string) => call<ExportReport>("export_package", { name });
+
+/** The package in `text`, a file or a message someone shared: checked, not kept. */
+export const readPackage = (text: string) => call<Package>("read_package", { text });
+
+/** A package without a name of what the logged changes `ids` wrote. */
+export const packageOfChanges = (ids: readonly number[]) => call<MadePackage>("package_of_changes", { ids });
+
+/** The scenarios there are, in the order to offer them. */
+export const scenarios = () => call<ScenarioAsks[]>("scenarios");
+
+/** The package a scenario is with its choices made. */
+export const orderScenario = (order: ScenarioOrder) => call<Package>("order_scenario", { order });
+
+/** The nations and leagues a package can be for. */
+export const packagePlaces = () => call<PackagePlaces>("package_places");
+
+/** The competitions whose limits on foreign players the editor can change. */
+export const limitedCompetitions = () => call<LimitedCompetition[]>("limited_competitions");
+
+/** Works out `planned` for the save the game has loaded. Nothing is written until `applyPackage`. */
+export const planPackage = (planned: Package) => call<PackagePreview>("plan_package", { package: planned });
+
+/** Writes the package previewed as `id`, exactly as shown, as one batch that `undoBatch` takes back. */
+export const applyPackage = (id: number) => call<MassReport>("apply_package", { id });
+
 /**
  * Checks that the player `uid` can move to the club `club` on `terms`, and names both clubs. Nothing is written;
  * when he cannot move, the error says why (a loan, a club a human manager runs, a squad list with no room, ...).
@@ -832,6 +879,12 @@ export const healPlayer = (uid: number) => call<LoggedChange>("heal_player", { u
  * as one change of his field `bans` from how many he had to 0, and undone as one; fails when he has none.
  */
 export const liftBans = (uid: number) => call<LoggedChange>("lift_bans", { uid });
+
+/**
+ * Removes every injury that keeps coming back to the player; the injuries he has now stay. Logged as one change of his
+ * field `recurring_injuries` from how many he had to 0, and undone as one; fails when he has none.
+ */
+export const removeRecurringInjuries = (uid: number) => call<LoggedChange>("remove_recurring_injuries", { uid });
 
 /**
  * Keeps the player from retiring: the retirement the game has planned for him is taken out of its plans, and he gets

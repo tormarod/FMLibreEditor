@@ -5,7 +5,7 @@
 
 import { useId, useRef, useState, type ReactNode } from "react";
 import { readAttributeRows, toAttributeBounds, type AttributeChoices, type AttributeRow } from "./AttributeFilters";
-import { formatDate } from "./format";
+import { formatDate, formatNumber } from "./format";
 import { keptOf } from "./kept";
 import { playerListText } from "./labels";
 import { SuggestInput, type SuggestSource } from "./Suggest";
@@ -237,20 +237,25 @@ export function personChips(fields: PersonFilterFields, onChange: (fields: Perso
   return chips;
 }
 
+/** A bound as typed, written the way the language writes a number: "1,5" for 1.5 in Turkish. */
+const typedNumber = (typed: string) =>
+  typed.trim() === "" ? "" : formatNumber(Number(typed), { maximumFractionDigits: 2 });
+
 /** One chip for each attribute bound in effect: the attribute's name and its range. */
 export function attributeChips(
   rows: readonly AttributeRow[],
   choices: AttributeChoices,
   onChange: (rows: AttributeRow[]) => void,
+  kind = "attribute",
 ): FilterChip[] {
   return rows.flatMap((row, index): FilterChip[] => {
-    const range = rangeLabel(row.min, row.max);
+    const range = rangeLabel(typedNumber(row.min), typedNumber(row.max));
     if (row.key === "" || range === "") {
       return [];
     }
     return [
       {
-        key: `attribute:${row.key}:${index}`,
+        key: `${kind}:${row.key}:${index}`,
         label: `${choices.labels[row.key] ?? row.key} ${range}`,
         remove: () => onChange(rows.filter((_, i) => i !== index)),
       },

@@ -9,7 +9,9 @@ import { ChangesForm, freshRow, StartFrom, useStarts } from "./ChangesForm";
 import { deleteTemplate, exportTemplate, keepTemplate, readTemplate, sharedTemplate, templates } from "./editing";
 import { fieldTable } from "./fieldTables";
 import { describeError } from "./format";
-import { changesText, exportText, massEditText, recipeText, templateText as text } from "./labels";
+import { ImportBox } from "./ImportBox";
+import { ExportedNote, KeptActions, useCopied } from "./KeptActions";
+import { changesText, massEditText, recipeText, templateText as text } from "./labels";
 import { draftOf, EMPTY_DRAFT, isAction, templateOf, type TemplateDraft } from "./massDraft";
 import { templateLine } from "./templateWords";
 import type { EditField, Entity, ExportReport, Template } from "./types";
@@ -19,9 +21,6 @@ const ENTITIES: readonly Entity[] = ["player", "staff", "club"];
 
 /** The most a template's name holds. */
 const NAME_LENGTH = 50;
-
-/** How long Copy says Copied. */
-const COPIED_MS = 2_000;
 
 type Tables = Partial<Record<Entity, EditField[]>>;
 
@@ -53,7 +52,6 @@ export function TemplatesDialog({ onClose }: { onClose: () => void }) {
   const noteId = useId();
   const dialog = useRef<HTMLDivElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
-  const file = useRef<HTMLInputElement>(null);
   const alive = useRef(true);
   const [face, setFace] = useState<Face>("list");
   const [list, setList] = useState<Template[] | null>(null);
@@ -63,7 +61,7 @@ export function TemplatesDialog({ onClose }: { onClose: () => void }) {
   // The question that is up: whether to delete the template of this name, or to discard the form's changes.
   const [asking, setAsking] = useState<{ delete: string } | "discard" | null>(null);
   const [busy, setBusy] = useState(false);
-  const [copied, setCopied] = useState<string | null>(null);
+  const [copied, setCopied] = useCopied();
   const [report, setReport] = useState<ExportReport | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -124,14 +122,6 @@ export function TemplatesDialog({ onClose }: { onClose: () => void }) {
       dialog.current?.focus();
     }
   }, [asking, busy, list]);
-
-  useEffect(() => {
-    if (copied === null) {
-      return;
-    }
-    const timer = window.setTimeout(() => setCopied(null), COPIED_MS);
-    return () => window.clearTimeout(timer);
-  }, [copied]);
 
   /** Runs one call at a time; what it throws is shown. */
   const run = async (task: () => Promise<void>) => {
@@ -298,33 +288,14 @@ export function TemplatesDialog({ onClose }: { onClose: () => void }) {
                         </td>
                         <td>{text.kinds[entity]}</td>
                         <td className="freeze-remove">
-                          <button
-                            type="button"
-                            className="link-button template-copy"
-                            disabled={busy}
-                            onClick={() => void copy(kept.name)}
-                          >
-                            {copied === kept.name ? text.copied : text.copy}
-                          </button>
-                          <button
-                            type="button"
-                            className="link-button template-export"
-                            disabled={busy}
-                            onClick={() => void write(kept.name)}
-                          >
-                            {exportText.export}
-                          </button>
-                          <button
-                            type="button"
-                            className="icon-button template-delete"
-                            aria-label={text.delete(kept.name)}
-                            disabled={busy}
-                            onClick={() => setAsking({ delete: kept.name })}
-                          >
-                            <svg viewBox="0 0 20 20" aria-hidden="true">
-                              <path d="m5 5 10 10M15 5 5 15" />
-                            </svg>
-                          </button>
+                          <KeptActions
+                            name={kept.name}
+                            copied={copied}
+                            busy={busy}
+                            onCopy={(name) => void copy(name)}
+                            onExport={(name) => void write(name)}
+                            onDelete={(name) => setAsking({ delete: name })}
+                          />
                         </td>
                       </tr>
                     );
@@ -394,52 +365,20 @@ export function TemplatesDialog({ onClose }: { onClose: () => void }) {
           )}
 
           {face === "import" && (
-            <div className="template-import">
-              <textarea
-                name="text"
-                rows={10}
-                placeholder={text.paste}
-                aria-label={text.paste}
-                spellCheck={false}
-                value={pasted}
-                disabled={busy}
-                onChange={(e) => setPasted(e.currentTarget.value)}
-              />
-              <input
-                ref={file}
-                type="file"
-                accept=".json,application/json"
-                hidden
-                onChange={(e) => {
-                  const input = e.currentTarget;
-                  const chosen = input.files?.[0];
-                  // The same file can be chosen again, say once it was mended.
-                  if (chosen) {
-                    void run(async () => {
-                      const content = await chosen.text();
-                      input.value = "";
-                      setPasted(content);
-                    });
-                  }
-                }}
-              />
-              <button type="button" className="template-file" disabled={busy} onClick={() => file.current?.click()}>
-                {text.chooseFile}
-              </button>
-            </div>
+            <ImportBox
+              placeholder={text.paste}
+              value={pasted}
+              busy={busy}
+              onChange={setPasted}
+              onFile={(file) => run(async () => setPasted(await file.text()))}
+            />
           )}
         </div>
 
         {/* What Export wrote: a live region that is always there. */}
         <div className="mass-result" role="status" aria-live="polite">
           {face === "list" && report !== null && (
-            <>
-              <p>{text.exported(report.file)}</p>
-              <p className="export-folder">{exportText.folder(report.folder)}</p>
-              <button type="button" data-tip={exportText.showTitle} disabled={busy} onClick={() => void show()}>
-                {exportText.show}
-              </button>
-            </>
+            <ExportedNote report={report} busy={busy} onShow={() => void show()} />
           )}
         </div>
         {error !== null && (

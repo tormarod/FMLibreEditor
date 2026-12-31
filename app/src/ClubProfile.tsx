@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { EditableValue } from "./EditControls";
 import { freezeMoney, frozenClubs, renameStadium, stadiumName } from "./editing";
 import { converts, inCurrency } from "./currency";
@@ -63,7 +63,7 @@ import {
   type StadiumName,
 } from "./types";
 import {
-  EditorContext,
+  useEditor,
   useEditSession,
   useProfileEditing,
   type LeaveGuard,
@@ -631,7 +631,7 @@ const utf8Length = (value: string) => new TextEncoder().encode(value).length;
  * game loads the save, while it is open.
  */
 function StadiumNameRow({ club, name }: { club: number; name: string | null }) {
-  const { editable, onEdited } = useContext(EditorContext);
+  const { editable, onEdited } = useEditor("clubs");
   const [room, setRoom] = useState<StadiumName | null>(null);
   const [draft, setDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -768,7 +768,7 @@ function StadiumNameRow({ club, name }: { club: number; name: string | null }) {
  * can be written to; once frozen, a note says what it does.
  */
 function FreezeMoney({ club }: { club: number }) {
-  const { editable } = useContext(EditorContext);
+  const { editable } = useEditor("clubs");
   // Whether the club's money is frozen; null until the app has said.
   const [frozen, setFrozen] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);

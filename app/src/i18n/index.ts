@@ -25,6 +25,7 @@ const LANGUAGES = {
   "pt-PT": { load: () => import("./pt-PT").then((file) => file.ptPT), intl: "pt-PT" },
   ru: { load: () => import("./ru").then((file) => file.ru), intl: "ru-RU" },
   "zh-CN": { load: () => import("./zh-CN").then((file) => file.zhCN), intl: "zh-CN" },
+  "zh-TW": { load: () => import("./zh-TW").then((file) => file.zhTW), intl: "zh-TW" },
 } satisfies Record<string, { load: () => Promise<Strings>; intl: string }>;
 
 export type Locale = keyof typeof LANGUAGES;
@@ -51,9 +52,9 @@ function savedLocale(): Locale | null {
  * The first of the system's languages, most preferred first, that the app has: "es-MX" is Spanish, "tr" Turkish,
  * "id-ID" Indonesian, "ja-JP" Japanese, "ko-KR" Korean, "pt" and "pt-BR" Brazilian Portuguese (as "pt" means it to
  * Apple and in CLDR), "pt-PT" and the other "pt-..." (Angola, Mozambique...) European Portuguese, and "zh", "zh-CN",
- * "zh-SG" or "zh-Hans" Simplified Chinese. Traditional Chinese ("zh-TW", "zh-HK", "zh-Hant") is not taken for it:
- * English reads better than the other script. English when it has none of them. WebView2 lists the languages of
- * Windows; WKWebView only the first one of macOS.
+ * "zh-SG" or "zh-Hans" Simplified Chinese, and "zh-TW", "zh-HK", "zh-MO" or "zh-Hant" Traditional Chinese: a script
+ * that is named goes before the region ("zh-Hans-HK" is Simplified). English when it has none of them. WebView2 lists
+ * the languages of Windows; WKWebView only the first one of macOS.
  */
 function systemLocale(): Locale {
   const { languages, language } = window.navigator;
@@ -68,6 +69,9 @@ function systemLocale(): Locale {
       normalized?.startsWith("zh-hans-")
     ) {
       return "zh-CN";
+    }
+    if (normalized !== undefined && /^zh-(tw|hk|mo|hant)(-|$)/.test(normalized)) {
+      return "zh-TW";
     }
     if (normalized === "pt" || normalized === "pt-br" || normalized?.startsWith("pt-br-")) {
       return "pt-BR";

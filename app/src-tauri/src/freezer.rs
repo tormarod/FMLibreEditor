@@ -18,7 +18,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::time::Duration;
 
-use fmlibre_core::{Change, EditError, Entity, Field, FmDate, Planned, Scale, lower_is_better};
+use fmlibre_core::{Change, EditError, Entity, Field, FmDate, Lock, Planned, Scale, lower_is_better};
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
@@ -403,7 +403,7 @@ impl Connection {
     }
 
     /// Holds the values of the person `uid` as his `rules` say, adding what it wrote to `written`, with whether it is
-    /// the user's doing (see `Rule::fresh`). Whether what one of them holds rose.
+    /// the user's doing (see `Rule::fresh`). Whether what one of them holds changed.
     fn hold_person(
         &self,
         entity: Entity,
@@ -437,6 +437,14 @@ impl Connection {
                     rule.at = Some(now);
                     rule.day = today.filter(|_| rule.hold == Hold::Keep);
                     rose = true;
+                }
+                // While the realistic career mode closes or hides the value, nothing goes back, and a rule against
+                // getting worse goes on from what it is once it is open again.
+                Look::Back(_) if self.session.field_lock(field).is_some_and(Lock::is_rule) => {
+                    if rule.hold == Hold::Keep {
+                        (rule.at, rule.day) = (Some(now), today);
+                        rose = true;
+                    }
                 }
                 Look::Back(value) => {
                     // Only while the game still holds what was read: a day it is working out is left to it.

@@ -104,13 +104,22 @@ interface AttributeFiltersProps {
   rows: readonly AttributeRow[];
   choices: AttributeChoices;
   onChange: (rows: AttributeRow[]) => void;
+  /** What the rows say, and what their inputs take, for bounds on something else than attributes. */
+  words?: typeof text.attributes;
+  scale?: { min?: number; max?: number; step: number | "any" };
 }
 
 /**
  * Bounds on attributes, across the filter panel: a heading with a button for one more row beside it, then a row each,
  * with the attribute, the least and the most it may be, and a button that takes the row away.
  */
-export function AttributeFilters({ rows, choices, onChange }: AttributeFiltersProps) {
+export function AttributeFilters({
+  rows,
+  choices,
+  onChange,
+  words = text.attributes,
+  scale = { ...SCALE, step: 1 },
+}: AttributeFiltersProps) {
   const id = useId();
   // A row the button just added gets keyboard focus; rows that come back with the panel do not take it.
   const [added, setAdded] = useState(false);
@@ -129,52 +138,48 @@ export function AttributeFilters({ rows, choices, onChange }: AttributeFiltersPr
           onChange([...rows, { key: "", min: "", max: "" }]);
         }}
       >
-        {text.attributes.add}
+        {words.add}
       </button>
     ) : null;
 
   return (
     <div className="filter-attributes" role="group" aria-labelledby={id}>
       <div className="filter-attributes-head">
-        <span id={id}>{text.attributes.heading}</span>
+        <span id={id}>{words.heading}</span>
         {add}
       </div>
       {rows.map((row, index) => (
         <div key={index} className="attribute-bound">
           <Picker
-            label={text.attributes.attribute}
+            label={words.attribute}
             value={row.key}
             options={options}
             onChange={(key) => set(index, { ...row, key })}
-            placeholder={text.attributes.pick}
+            placeholder={words.pick}
             autoFocus={added && index === rows.length - 1}
           />
           <input
             type="number"
-            min={SCALE.min}
-            max={SCALE.max}
-            step={1}
+            {...scale}
             placeholder={text.minPlaceholder}
-            aria-label={text.attributes.min(name(row.key))}
+            aria-label={words.min(name(row.key))}
             value={row.min}
             onChange={(e) => set(index, { ...row, min: e.currentTarget.value })}
           />
           <span aria-hidden="true">–</span>
           <input
             type="number"
-            min={SCALE.min}
-            max={SCALE.max}
-            step={1}
+            {...scale}
             placeholder={text.maxPlaceholder}
-            aria-label={text.attributes.max(name(row.key))}
+            aria-label={words.max(name(row.key))}
             value={row.max}
             onChange={(e) => set(index, { ...row, max: e.currentTarget.value })}
           />
           <button
             type="button"
             className="bound-remove"
-            aria-label={text.attributes.remove(row.key === "" ? "" : name(row.key))}
-            title={text.attributes.remove(row.key === "" ? "" : name(row.key))}
+            aria-label={words.remove(row.key === "" ? "" : name(row.key))}
+            title={words.remove(row.key === "" ? "" : name(row.key))}
             onClick={() => onChange(rows.filter((_, i) => i !== index))}
           >
             ×

@@ -133,6 +133,7 @@ pub(crate) struct WonderkidsAnswer {
 pub(crate) fn wonderkids(state: State<'_, AppState>, request: WonderkidRequest) -> Result<WonderkidsAnswer, Failure> {
     let guard = state.lock()?;
     let connection = guard.as_ref().ok_or_else(not_connected)?;
+    connection.foretells(&[])?;
     let club = scouting_club(connection)?;
     let buyer = scouting_buyer(connection, club)?;
     let timeline = &connection.records.timeline;
@@ -147,6 +148,7 @@ pub(crate) fn wonderkids(state: State<'_, AppState>, request: WonderkidRequest) 
 pub(crate) fn youth_quality(state: State<'_, AppState>) -> Result<YouthQuality, Failure> {
     let guard = state.lock()?;
     let connection = guard.as_ref().ok_or_else(not_connected)?;
+    connection.foretells(&[])?;
     let club = scouting_club(connection)?;
     let none = NationalIndex::new(Vec::new());
     let nationals = connection.nationals.as_ref().unwrap_or(&none);
@@ -196,6 +198,7 @@ pub(crate) fn player_future(state: State<'_, AppState>, uid: u32) -> Result<Futu
     let guard = state.lock()?;
     let connection = guard.as_ref().ok_or_else(not_connected)?;
     let player = connection.players.get(uid).ok_or_else(|| not_found(Entity::Player, uid))?;
+    connection.foretells(&[uid])?;
     let training = training_at(connection, player.club_uid);
     let (prospect, _) = prospect_of(connection, player, training, &growth_edited(connection))?;
     let values = ValueModel::of(&connection.players, player.woman.unwrap_or(false));
@@ -220,6 +223,7 @@ pub(crate) struct WeighedProspect {
 pub(crate) fn prospects(state: State<'_, AppState>, uids: Vec<u32>) -> Result<Vec<WeighedProspect>, Failure> {
     let guard = state.lock()?;
     let connection = guard.as_ref().ok_or_else(not_connected)?;
+    connection.foretells(&uids)?;
     let training = training_at(connection, connection.human_clubs.first().copied());
     let edited = growth_edited(connection);
     let weighed: Vec<(u32, Character, Prospect)> = uids
