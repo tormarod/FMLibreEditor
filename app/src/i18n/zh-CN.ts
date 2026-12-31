@@ -4896,6 +4896,7 @@ export const zhCN: Strings = {
       wccm: "边路补位型中前卫",
       sdm: "屏障型后腰",
       socf: "游走支点中锋",
+      soam: "游走支点前腰",
       tam: "回追型前腰",
       prwb: "压迫型边翼卫",
       swcb: "阻截型边中后卫",

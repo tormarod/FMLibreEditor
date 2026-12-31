@@ -25,6 +25,7 @@ import {
   wonderkids,
   youthQuality,
 } from "./mockPlanner";
+import { ROLES } from "./mockRoles";
 import {
   eligibility,
   mockWindows,
@@ -210,7 +211,6 @@ import type {
   StadiumName,
   SkippedField,
   Line,
-  Phase,
   RoleFit,
   WonderkidRequest,
 } from "../types";
@@ -466,42 +466,6 @@ const PERSONALITY = [
   "adaptability", "ambition", "loyalty", "pressure", "professionalism", "sportsmanship", "temperament", "controversy",
 ];
 
-/**
- * A handful of roles for `role_fit`, two a phase for each line, with the attributes the core gives them: key, phase,
- * line, key attributes, others.
- */
-const FIT_ROLES: [string, Phase, Line, string[], string[]][] = [
-  ["gk", "inPossession", "goalkeeper", ["handling", "reflexes", "positioning", "one_on_ones"], ["communication", "passing"]],
-  ["bgk", "inPossession", "goalkeeper", ["passing", "kicking", "first_touch", "composure"], ["vision", "decisions"]],
-  ["cb", "inPossession", "centreBack", ["marking", "tackling", "heading", "positioning"], ["concentration", "pace"]],
-  ["bcb", "inPossession", "centreBack", ["passing", "composure", "marking", "tackling"], ["vision", "technique"]],
-  ["fb", "inPossession", "fullBack", ["tackling", "marking", "positioning", "crossing"], ["pace", "stamina"]],
-  ["ifb", "inPossession", "fullBack", ["passing", "tackling", "positioning", "decisions"], ["composure", "teamwork"]],
-  ["wb", "inPossession", "wingBack", ["crossing", "stamina", "work_rate", "pace"], ["dribbling", "tackling"]],
-  ["dm", "inPossession", "defensiveMidfield", ["tackling", "positioning", "anticipation", "passing"], ["teamwork", "stamina"]],
-  ["ap", "inPossession", "centralMidfield", ["passing", "vision", "first_touch", "technique"], ["decisions", "composure"]],
-  ["chm", "inPossession", "centralMidfield", ["passing", "decisions", "teamwork", "work_rate"], ["stamina", "tackling"]],
-  ["am", "inPossession", "attackingMidfield", ["passing", "vision", "technique", "off_the_ball"], ["long_shots", "flair"]],
-  ["w", "inPossession", "wide", ["crossing", "dribbling", "pace", "acceleration"], ["technique", "stamina"]],
-  ["if", "inPossession", "wide", ["dribbling", "finishing", "acceleration", "off_the_ball"], ["first_touch", "composure"]],
-  ["p", "inPossession", "striker", ["finishing", "off_the_ball", "composure", "anticipation"], ["acceleration", "first_touch"]],
-  ["dlf", "inPossession", "striker", ["first_touch", "passing", "strength", "decisions"], ["vision", "teamwork"]],
-  ["sk", "outOfPossession", "goalkeeper", ["rushing_out", "one_on_ones", "reflexes", "command_of_area"], ["acceleration"]],
-  ["cb", "outOfPossession", "centreBack", ["marking", "tackling", "positioning", "heading"], ["strength", "bravery"]],
-  ["scb", "outOfPossession", "centreBack", ["tackling", "aggression", "bravery", "jumping_reach"], ["strength"]],
-  ["fb", "outOfPossession", "fullBack", ["tackling", "marking", "positioning", "concentration"], ["pace", "teamwork"]],
-  ["pfb", "outOfPossession", "fullBack", ["tackling", "work_rate", "acceleration", "aggression"], ["stamina"]],
-  ["wb", "outOfPossession", "wingBack", ["tackling", "stamina", "work_rate", "pace"], ["positioning"]],
-  ["dm", "outOfPossession", "defensiveMidfield", ["tackling", "positioning", "concentration", "anticipation"], ["strength"]],
-  ["cm", "outOfPossession", "centralMidfield", ["tackling", "work_rate", "teamwork", "positioning"], ["stamina"]],
-  ["pcm", "outOfPossession", "centralMidfield", ["work_rate", "stamina", "aggression", "acceleration"], ["teamwork"]],
-  ["oam", "outOfPossession", "attackingMidfield", ["work_rate", "teamwork", "anticipation", "decisions"], ["stamina"]],
-  ["w", "outOfPossession", "wide", ["work_rate", "stamina", "teamwork", "tackling"], ["pace"]],
-  ["tw", "outOfPossession", "wide", ["work_rate", "tackling", "marking", "positioning"], ["stamina"]],
-  ["cfd", "outOfPossession", "striker", ["work_rate", "aggression", "stamina", "acceleration"], ["teamwork"]],
-  ["tcf", "outOfPossession", "striker", ["anticipation", "off_the_ball", "teamwork", "decisions"], ["stamina"]],
-];
-
 /** The positions of a line, on either side, as the core has them. */
 const FIT_POSITIONS: Record<Line, string[]> = {
   goalkeeper: ["gk"],
@@ -523,8 +487,8 @@ function roleFit(player: PlayerDetails): RoleFit[] {
   const factor = (rating: number) =>
     rating >= 18 ? 1 : rating >= 15 ? 0.97 : rating >= 13 ? 0.88 : rating >= 10 ? 0.75 : 0;
   const tenth = (value: number) => Math.round(value * 10) / 10;
-  return FIT_ROLES.filter(([, , line]) => (line === "goalkeeper") === keeper && bestAt(line) >= 10).map(
-    ([key, phase, line, keys, others]) => {
+  return ROLES.filter(({ line }) => (line === "goalkeeper") === keeper && bestAt(line) >= 10).map(
+    ({ key, phase, line, keyAttributes: keys, otherAttributes: others }) => {
       const attributes = [
         ...keys.map((attribute) => ({ key: attribute, value: player.attributes[attribute]?.value ?? 1, weight: 3 })),
         ...others.map((attribute) => ({ key: attribute, value: player.attributes[attribute]?.value ?? 1, weight: 1 })),
@@ -5337,9 +5301,7 @@ function typicalAttributes(uid: number, position: string, ability: number): Typi
     ),
     positions: like.positionRatings,
     heightCm: like.heightCm,
-    roles: FIT_ROLES.filter(([, , line]) => FIT_POSITIONS[line].includes(position)).map(
-      ([key, phase, line, keyAttributes, otherAttributes]) => ({ key, phase, line, keyAttributes, otherAttributes }),
-    ),
+    roles: ROLES.filter(({ line }) => FIT_POSITIONS[line].includes(position)),
   };
 }
 

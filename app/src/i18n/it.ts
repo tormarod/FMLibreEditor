@@ -4703,6 +4703,7 @@ export const it: Strings = {
       wccm: "Interno di copertura in fascia",
       sdm: "Mediano di interdizione",
       socf: "Centravanti di movimento",
+      soam: "Trequartista di movimento",
       tam: "Trequartista di copertura",
       prwb: "Esterno di gamba",
       swcb: "Braccetto di anticipo",

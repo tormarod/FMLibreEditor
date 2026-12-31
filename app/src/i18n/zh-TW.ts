@@ -4886,6 +4886,7 @@ export const zhTW: Strings = {
       wccm: "邊路補位型中場",
       sdm: "屏障型防守中場",
       socf: "拉邊支點中鋒",
+      soam: "拉邊支點進攻中場",
       tam: "回追型進攻中場",
       prwb: "壓迫型翼衛",
       swcb: "阻截型邊中後衛",

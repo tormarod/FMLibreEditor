@@ -4920,6 +4920,7 @@ export const ptBR: Strings = {
       wccm: "Meio-campista de Cobertura Aberto",
       sdm: "Volante de Proteção",
       socf: "Centroavante de Referência Infiltrado",
+      soam: "Meia Atacante de Referência Infiltrado",
       tam: "Meia Atacante de Acompanhamento",
       prwb: "Ala de Pressão",
       swcb: "Zagueiro Aberto de Contenção",

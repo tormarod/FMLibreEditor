@@ -4761,6 +4761,7 @@ export const de: Strings = {
       wccm: "Flügelsichernder Achter",
       sdm: "Abschirmender Sechser",
       socf: "Ausweichender Umschaltstürmer",
+      soam: "Ausweichender Umschaltzehner",
       tam: "Mitarbeitender Zehner",
       prwb: "Pressender Flügelverteidiger",
       swcb: "Stoppender Halbraumverteidiger",

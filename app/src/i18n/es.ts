@@ -4677,6 +4677,7 @@ export const es: Strings = {
       wccm: "Mediocampista de despliegue",
       sdm: "Mediocentro de contención",
       socf: "Delantero centro buscaespacios",
+      soam: "Mediapunta con salida",
       tam: "Mediapunta itinerante",
       prwb: "Carrilero presionante",
       swcb: "Central lateral contundente",

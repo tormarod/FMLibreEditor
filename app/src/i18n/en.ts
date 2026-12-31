@@ -5322,6 +5322,7 @@ export const en = {
       wccm: "Wide Covering Central Midfielder",
       sdm: "Screening Defensive Midfielder",
       socf: "Splitting Outlet Centre Forward",
+      soam: "Splitting Outlet Attacking Midfielder",
       tam: "Tracking Attacking Midfielder",
       prwb: "Pressing Wing-Back",
       swcb: "Stopping Wide Centre-Back",

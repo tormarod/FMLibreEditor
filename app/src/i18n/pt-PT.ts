@@ -4918,6 +4918,7 @@ export const ptPT: Strings = {
       wccm: "Médio de Cobertura Lateral",
       sdm: "Médio Defensivo de Proteção",
       socf: "Avançado de Desmarcação",
+      soam: "Médio Ofensivo de Ligação",
       tam: "Médio Ofensivo Esforçado",
       prwb: "Ala Trabalhador",
       swcb: "Central Aberto de Antecipação",

@@ -4597,6 +4597,7 @@ export const tr: Strings = {
       wccm: "Geniş Bölgede Oynayan Merkez Orta Saha",
       sdm: "Karşılayıcı Defansif Orta Saha",
       socf: "Hareketli Forvet",
+      soam: "Hareketli Ofansif Orta Saha",
       tam: "Takipçi Ofansif Orta Saha",
       prwb: "Presçi Kanat Bek",
       swcb: "Dar Alanda Oynayan Stoper",
